@@ -1,0 +1,49 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual Environments
+.venv/
+venv/
+env/
+ENV/
+
+# Environment Variables & Secrets (ห้าม commit เด็ดขาด)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Data & Models (ไม่ commit ข้อมูลดิบและโมเดลใหญ่เข้า Git -> ใช้ DVC แทน)
+data/raw/
+data/processed/
+models/
+*.pt
+*.bin
+*.onnx
+*.safetensors
+
+# DVC (Data Version Control)
+.dvc/cache/
+.dvc/config.local
+.dvc/tmp/
+
+# Experiment Tracking
+mlruns/
+wandb/
+.neptune/
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
