@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.11"
 dependencies = [
+    "dvc>=3.67.1",
     "google-genai>=2.28.0",
     "pythainlp>=5.3.8",
     "python-dotenv>=1.2.4",
