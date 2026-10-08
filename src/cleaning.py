@@ -1,0 +1,35 @@
+import re
+from pythainlp.util import normalize, thai_digit_to_arabic_digit
+
+THAI_MARKS = r"[ัิีึืฺุู็่้๊๋์]"
+
+
+def normalize_thai_unicode(text: str) -> str:
+    text = text.replace("ำา", "ํา")
+    return normalize(text)
+
+
+def fix_broken_thai_spaces(text: str) -> str:
+    # 1. ดูดสระหน้าให้ติดกับพยัญชนะ (เช่น "แ  ห" -> "แห")
+    text = re.sub(r"([เแโใไ])\s+([ก-ฮ])", r"\1\2", text)
+    # 2. ดูดวรรณยุกต์/สระบน ให้ติดกับพยัญชนะ (เช่น "ห  ่" -> "ห่")
+    text = re.sub(rf"([ก-ฮ])\s+({THAI_MARKS})", r"\1\2", text)
+    # 3. ดูดตัวสะกดที่เคาะแยกออกไปให้กลับมาติด (เช่น "เป็  น" -> "เป็น")
+    text = re.sub(rf"({THAI_MARKS})\s+([ก-ฮ])", r"\1\2", text)
+    # 4. ยุบช่องว่างที่เคาะห่างๆ หลายเคาะ ให้เหลือ 1 เคาะ
+    text = re.sub(r"[ ]{2,}", " ", text)
+
+    text = re.sub(r"([ก-ฮ][่้๊๋]?ว)\s+([ก-ฮ])", r"\1\2", text)
+    return text
+
+
+def convert_thai_digits(text: str) -> str:
+    return thai_digit_to_arabic_digit(text)
+
+
+def clean_thai_text(text: str) -> str:
+    text_v1 = normalize_thai_unicode(text)
+    text_v2 = fix_broken_thai_spaces(text_v1)
+    text_v3 = convert_thai_digits(text_v2)
+
+    return text_v3.strip()
