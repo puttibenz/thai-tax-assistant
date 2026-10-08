@@ -27,9 +27,18 @@ def convert_thai_digits(text: str) -> str:
     return thai_digit_to_arabic_digit(text)
 
 
-def clean_thai_text(text: str) -> str:
-    text_v1 = normalize_thai_unicode(text)
-    text_v2 = fix_broken_thai_spaces(text_v1)
-    text_v3 = convert_thai_digits(text_v2)
+def fix_broken_lines(text: str) -> str:
+    list_items = r"(?:\d+\.|\(\d+\)|\([ก-ฮ]\)|[-•*]|ข้อ\s*\d+|มาตรา\s*\d+)"
 
-    return text_v3.strip()
+    pattern = rf"(?<!\n)\n(?!\s*(?:\n|{list_items}))"
+
+    return re.sub(pattern, " ", text)
+
+
+def clean_thai_text(text: str) -> str:
+    text = normalize_thai_unicode(text)  # 1. สระ/วรรณยุกต์/สระอำ
+    text = fix_broken_lines(text)  # 2. เชื่อมบรรทัดที่ขาดกลางประโยค
+    text = fix_broken_thai_spaces(text)  # 3. ดูดคำที่เว้นวรรคแตก
+    text = convert_thai_digits(text)  # 4. แปลงเลขไทยเป็นอารบิก
+
+    return text.strip()
