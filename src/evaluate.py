@@ -1,10 +1,11 @@
 import json
-from dotenv import load_dotenv
-from google import genai
 import os
 import time
 
-from baseline import load_corpus, retrieve, generate_answer
+from dotenv import load_dotenv
+from google import genai
+
+from baseline import generate_answer, load_corpus, retrieve
 
 load_dotenv()
 

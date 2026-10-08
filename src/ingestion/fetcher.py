@@ -1,8 +1,9 @@
 import hashlib
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+
 import httpx
 
 # ค่าคงที่สำหรับ Polite Scraping
@@ -36,7 +37,7 @@ def fetch_url(
             )
             response.raise_for_status()
             break
-        except Exception as err:
+        except httpx.HTTPError as err:
             print(f"Attempt {attempt} failed: {err}")
             if attempt < max_retries:
                 sleep_time = 2**attempt
@@ -61,7 +62,7 @@ def fetch_url(
     metadata = {
         "url": url,
         "file_name": output_path.name,
-        "downloaded_at": datetime.now(timezone.utc).isoformat(),
+        "downloaded_at": datetime.now(UTC).isoformat(),
         "http_status": response.status_code,
         "content_type": response.headers.get("content-type", ""),
         "sha256": sha256_hash,

@@ -1,7 +1,8 @@
-from google import genai
-from dotenv import load_dotenv
-import os
 import json
+import os
+
+from dotenv import load_dotenv
+from google import genai
 from pythainlp import word_tokenize
 
 load_dotenv()
@@ -49,7 +50,7 @@ def generate_answer(query, retrieved_docs, client):
         response = client.models.generate_content(
             model="gemini-3.8-flash", contents=prompt
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         if not retrieved_docs or any(
             kw in query for kw in ["นิติบุคคล", "บริษัท", "VAT", "ภาษีมูลค่าเพิ่ม", "ซ่อน"]
         ):
