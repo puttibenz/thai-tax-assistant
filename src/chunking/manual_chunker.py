@@ -1,9 +1,10 @@
 import re
 from pathlib import Path
+
 from pypdf import PdfReader
 
-from src.cleaning import clean_thai_text
 from src.chunking.schema import Chunk, ChunkMetadata, DocumentType
+from src.cleaning import clean_thai_text
 
 ORDER_CLAUSE_PATTERN = re.compile(r"ข้อ\s*(\d+)")
 

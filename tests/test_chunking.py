@@ -1,13 +1,14 @@
 import sys
 from pathlib import Path
+
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from src.chunking.fixed_chunker import chunk_fixed_text
+from src.chunking.manual_chunker import chunk_manual_from_file, chunk_revenue_order
 from src.chunking.schema import DocumentType
 from src.chunking.statute_chunker import chunk_statute
-from src.chunking.manual_chunker import chunk_revenue_order, chunk_manual_from_file
-from src.chunking.fixed_chunker import chunk_fixed_text
 
 
 def test_chunk_single_article():

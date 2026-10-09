@@ -1,12 +1,13 @@
 import sys
 from pathlib import Path
+
 import trafilatura
 from pypdf import PdfReader
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.chunking.schema import Chunk, DocumentType
 from src.chunking.fixed_chunker import chunk_fixed_text
+from src.chunking.schema import Chunk, DocumentType
 from src.cleaning import clean_thai_text
 
 

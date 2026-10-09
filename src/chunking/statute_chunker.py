@@ -1,5 +1,6 @@
 import re
 from pathlib import Path
+
 import trafilatura
 
 from src.chunking.schema import Chunk, ChunkMetadata, DocumentType

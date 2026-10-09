@@ -1,9 +1,9 @@
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
 
+from src.chunking.manual_chunker import chunk_manual_from_file
 from src.chunking.schema import Chunk, ChunkMetadata, DocumentType
 from src.chunking.statute_chunker import chunk_statute_from_file
-from src.chunking.manual_chunker import chunk_manual_from_file
 
 
 def load_curated_tables(tables_dir: Path) -> list[Chunk]:

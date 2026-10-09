@@ -3,8 +3,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.pipeline import run_pipeline
 from src.chunking.schema import Chunk
+from src.pipeline import run_pipeline
 
 
 def test_pipeline_smoke(tmp_path):

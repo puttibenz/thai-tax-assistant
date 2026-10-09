@@ -1,4 +1,5 @@
 from pathlib import Path
+
 from src.chunking.schema import Chunk, ChunkMetadata, DocumentType
 
 
