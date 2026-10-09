@@ -75,3 +75,14 @@ def test_chunk_manual_from_actual_pdf():
         assert len(chunks) == 18  # มีทั้งหมด 18 หน้า
         assert chunks[0].chunk_id == "pnd90-page-01"
         assert chunks[17].chunk_id == "pnd90-page-18"
+
+
+def test_chunk_thai_extension_benja():
+    sample = """มาตรา 57 ในกรณีที่ผู้มีเงินได้เป็นผู้เยาว์ ให้ผู้แทนโดยชอบธรรมมีหน้าที่ยื่นรายการ
+มาตรา 57 เบญจ ในกรณีที่ผู้มีเงินได้ถึงแก่ความตาย ให้ผู้จัดการมรดกมีหน้าที่ยื่นรายการ"""
+    chunks = chunk_statute(sample)
+    assert len(chunks) == 2
+    assert chunks[0].chunk_id == "rd-art-57"
+    assert chunks[0].metadata.article_no == "57"
+    assert chunks[1].chunk_id == "rd-art-57_เบญจ"
+    assert chunks[1].metadata.article_no == "57 เบญจ"

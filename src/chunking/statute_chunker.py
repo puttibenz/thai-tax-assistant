@@ -5,7 +5,9 @@ import trafilatura
 from src.chunking.schema import Chunk, ChunkMetadata, DocumentType
 from src.cleaning import clean_thai_text
 
-ARTICLE_PATTERN = re.compile(r"(?:^|\n)\s*มาตรา\s+(\d+(?:\s*(?:ทวิ|ตรี|จัตวา))?)")
+ARTICLE_PATTERN = re.compile(
+    r"(?:^|\n)\s*มาตรา\s+(\d+(?:\s*(?:ทวิ|ตรี|จัตวา|เบญจ|ฉ|สัตต|อัฏฐ|นว|ทศ))?)"
+)
 SUB_ARTICLE_PATTERN = re.compile(r"\n\s*(?=\(\d+\))")
 
 
