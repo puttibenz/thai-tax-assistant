@@ -1,11 +1,13 @@
 import sys
 from pathlib import Path
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.chunking.schema import DocumentType
 from src.chunking.statute_chunker import chunk_statute
 from src.chunking.manual_chunker import chunk_revenue_order, chunk_manual_from_file
+from src.chunking.fixed_chunker import chunk_fixed_text
 
 
 def test_chunk_single_article():
@@ -86,3 +88,25 @@ def test_chunk_thai_extension_benja():
     assert chunks[0].metadata.article_no == "57"
     assert chunks[1].chunk_id == "rd-art-57_เบญจ"
     assert chunks[1].metadata.article_no == "57 เบญจ"
+
+
+def test_chunk_fixed_text():
+    sample = "ข้อความทดสอบสำหรับการตัดแบ่งแบบคงที่ " * 50
+    chunks = chunk_fixed_text(
+        sample, "sample.txt", DocumentType.STATUTE, chunk_size=200, chunk_overlap=50
+    )
+    assert len(chunks) > 1
+    assert chunks[0].chunk_id.startswith("fixed-sample-")
+    assert chunks[0].metadata.doc_type == DocumentType.STATUTE
+    assert chunks[0].metadata.article_no is None
+
+
+def test_chunk_fixed_text_invalid_overlap():
+    with pytest.raises(ValueError, match="chunk_overlap"):
+        chunk_fixed_text(
+            "ข้อความ",
+            "sample.txt",
+            DocumentType.STATUTE,
+            chunk_size=100,
+            chunk_overlap=100,
+        )

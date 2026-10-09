@@ -9,6 +9,11 @@ def chunk_fixed_text(
     chunk_size: int = 800,
     chunk_overlap: int = 150,
 ) -> list[Chunk]:
+    if chunk_overlap >= chunk_size:
+        raise ValueError(
+            f"chunk_overlap ({chunk_overlap}) must be strictly smaller than chunk_size ({chunk_size})"
+        )
+
     chunks: list[Chunk] = []
     step = chunk_size - chunk_overlap
     source_stem = Path(source).stem
