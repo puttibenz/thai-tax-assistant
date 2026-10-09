@@ -18,7 +18,8 @@ ENV/
 
 # Data & Models (ไม่ commit ข้อมูลดิบและโมเดลใหญ่เข้า Git -> ใช้ DVC แทน)
 data/raw/
-data/processed/
+data/processed/*
+!data/processed/tables/
 models/
 *.pt
 *.bin
