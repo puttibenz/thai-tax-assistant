@@ -1,6 +1,7 @@
 from pathlib import Path
-from pypdf import PdfReader
+
 import pdfplumber
+from pypdf import PdfReader
 
 
 def load_pdf_file(file_path: str | Path) -> PdfReader:

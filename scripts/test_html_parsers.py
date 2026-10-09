@@ -1,6 +1,7 @@
-from bs4 import BeautifulSoup
-import trafilatura
 from pathlib import Path
+
+import trafilatura
+from bs4 import BeautifulSoup
 
 
 def load_html_file(file_path: str | Path) -> str:

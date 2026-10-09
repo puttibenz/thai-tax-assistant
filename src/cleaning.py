@@ -1,4 +1,5 @@
 import re
+
 from pythainlp.util import normalize, thai_digit_to_arabic_digit
 
 THAI_MARKS = r"[ัิีึืฺุู็่้๊๋์]"
