@@ -6,7 +6,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from unittest.mock import MagicMock, patch
 
 from src.chunking.schema import Chunk, ChunkMetadata, DocumentType
+from src.retrieval.bm25 import BM25Retriever
 from src.retrieval.embedder import DenseEmbedder
+from src.retrieval.hybrid import HybridRetriever
 from src.retrieval.vector_store import QdrantVectorStore
 
 
@@ -96,3 +98,132 @@ def test_dense_embedder_prefix_and_dimension():
             normalize_embeddings=True,
             show_progress_bar=False,
         )
+
+
+def test_bm25_retriever_flow(tmp_path):
+    # 1. จำลอง Chunks 3 ชิ้นที่มีคีย์เวิร์ดต่างกันชัดเจน
+    chunks = [
+        Chunk(
+            chunk_id="test-art-40",
+            text="มาตรา 40 เงินได้พึงประเมินคือเงินได้ประเภทดังต่อไปนี้",
+            metadata=ChunkMetadata(
+                source="test.html", doc_type=DocumentType.STATUTE, article_no="40"
+            ),
+        ),
+        Chunk(
+            chunk_id="test-art-41",
+            text="มาตรา 41 ผู้มีเงินได้เนื่องจากหน้าที่งานในต่างประเทศ",
+            metadata=ChunkMetadata(
+                source="test.html", doc_type=DocumentType.STATUTE, article_no="41"
+            ),
+        ),
+        Chunk(
+            chunk_id="test-art-42",
+            text="มาตรา 42 เงินได้พึงประเมินประเภทต่อไปนี้ให้ได้รับยกเว้น",
+            metadata=ChunkMetadata(
+                source="test.html", doc_type=DocumentType.STATUTE, article_no="42"
+            ),
+        ),
+    ]
+    # 2. ทดสอบการ Index
+
+    retriever = BM25Retriever()
+    retriever.index_chunks(chunks)
+
+    # 3. ทดสอบ Exact Keyword Search: ค้นหา "มาตรา 41" -> ต้องได้ test-art-41 ขึ้นอันดับ 1
+    results = retriever.search("มาตรา 41", limit=1)
+    assert len(results) == 1
+    assert results[0]["chunk_id"] == "test-art-41"
+    assert results[0]["score"] > 0
+    assert results[0]["metadata"]["article_no"] == "41"
+
+    # 4. ทดสอบ Edge Case: ค้นหาด้วยสตริงว่างเปล่า
+    assert retriever.search("") == []
+    assert retriever.search("   ") == []
+
+    # 5. ทดสอบ Save & Load ด้วย tmp_path (Fixture ของ pytest)
+    index_file = tmp_path / "bm25_test.pkl"
+    retriever.save(index_file)
+    assert index_file.exists()
+
+    loaded_retriever = BM25Retriever.load(index_file)
+    loaded_results = loaded_retriever.search("มาตรา 42", limit=1)
+    assert len(loaded_results) == 1
+    assert loaded_results[0]["chunk_id"] == "test-art-42"
+
+
+def test_hybrid_retriever_rrf_and_filter():
+    # 1. จำลอง Chunks 3 ชิ้นที่มีสถานะและปีภาษีต่างกัน
+    chunks = [
+        Chunk(
+            chunk_id="chunk-active-2568",
+            text="มาตรา 40 เงินได้พึงประเมิน active ปี 2568",
+            metadata=ChunkMetadata(
+                source="test.html",
+                doc_type=DocumentType.STATUTE,
+                article_no="40",
+                tax_year=2568,
+                status="active",
+            ),
+        ),
+        Chunk(
+            chunk_id="chunk-repealed",
+            text="มาตรา 40 เงินได้พึงประเมิน ถูกยกเลิกแล้ว",
+            metadata=ChunkMetadata(
+                source="test.html",
+                doc_type=DocumentType.STATUTE,
+                article_no="40",
+                tax_year=2568,
+                status="repealed",  # กฎหมายยกเลิก
+            ),
+        ),
+        Chunk(
+            chunk_id="chunk-old-year",
+            text="มาตรา 40 เงินได้พึงประเมิน ปีเก่า 2560",
+            metadata=ChunkMetadata(
+                source="test.html",
+                doc_type=DocumentType.STATUTE,
+                article_no="40",
+                tax_year=2560,  # ปีเก่า
+                status="active",
+            ),
+        ),
+    ]
+    # 2. ตั้งค่า BM25
+    bm25 = BM25Retriever()
+    bm25.index_chunks(chunks)
+    # 3. ตั้งค่า Qdrant In-Memory (เวกเตอร์ 4 มิติ)
+    dense_store = QdrantVectorStore(collection_name="test_hybrid", in_memory=True)
+    dense_store.create_collection(vector_size=4, recreate=True)
+    vectors = [
+        [1.0, 0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0, 0.0],
+    ]
+    dense_store.upsert_chunks(chunks, vectors)
+    # 4. Mock DenseEmbedder ให้คืนเวกเตอร์ [1.0, 0.0, 0.0, 0.0] เสมอ
+    mock_embedder = MagicMock()
+    mock_embedder.embed_query.return_value = [1.0, 0.0, 0.0, 0.0]
+    # 5. สร้าง HybridRetriever
+    hybrid = HybridRetriever(
+        dense_store=dense_store,
+        dense_embedder=mock_embedder,
+        bm25_retriever=bm25,
+        rrf_k=60,
+    )
+    # 6. ทดสอบการค้นหาพร้อม Filter: ต้องได้เฉพาะ chunk-active-2568
+    results = hybrid.search(
+        query="มาตรา 40",
+        limit=5,
+        tax_year=2568,
+        status="active",
+    )
+    # ยืนยันผลการกรอง: ชิ้นที่ repealed หรือปี 2560 ต้องไม่โผล่มา
+    assert len(results) == 1
+    assert results[0]["chunk_id"] == "chunk-active-2568"
+    assert results[0]["metadata"]["tax_year"] == 2568
+    assert results[0]["metadata"]["status"] == "active"
+
+    # ยืนยันว่าคะแนนถูกคิดแบบ RRF (สะสมจากทั้ง dense และ bm25)
+    # dense อันดับ 1 (1/61) + bm25 อันดับ 1 (1/61) = 2/61 ≈ 0.03278
+    assert results[0]["score"] > (1.0 / 61.0)
