@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, PointStruct, VectorParams
+from qdrant_client.models import Distance, Filter, PointStruct, VectorParams
 
 from src.chunking.schema import Chunk
 
@@ -60,11 +60,17 @@ class QdrantVectorStore:
             batch = points[i : i + batch_size]
             self.client.upsert(collection_name=self.collection_name, points=batch)
 
-    def search(self, query_vector: list[float], limit: int = 5) -> list[dict[str, Any]]:
+    def search(
+        self,
+        query_vector: list[float],
+        limit: int = 5,
+        query_filter: Filter | None = None,
+    ) -> list[dict[str, Any]]:
         response = self.client.query_points(
             collection_name=self.collection_name,
             query=query_vector,
             limit=limit,
+            query_filter=query_filter,
         )
 
         results = []

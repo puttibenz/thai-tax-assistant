@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -48,25 +49,35 @@ def check_match(gold_citations: list[str], hit: dict) -> bool:
         return False
 
     metadata = hit.get("metadata", {})
-    article_no = str(metadata.get("article_no") or "").strip()
-    paragraph_no = str(metadata.get("paragraph_no") or "").strip()
+    art_no = str(metadata.get("article_no") or "").strip()
+    para_no = str(metadata.get("paragraph_no") or "").strip()
     text = hit.get("text", "")
 
-    for citaiton in gold_citations:
-        if citaiton in text:
+    for citation in gold_citations:
+        # 1. ข้อความมาตราเต็มๆ ปรากฏใน text (เช่น "มาตรา 40(1)" หรือ "มาตรา 42 ทวิ")
+        if citation in text:
             return True
 
-        cite_clean = citaiton.replace("มาตรา", "").strip()
-        if cite_clean and cite_clean in text:
-            return True
+        # 2. แกะเลขมาตราและอนุมาตราจาก citation เช่น "มาตรา 40(1)" -> gold_art="40", gold_para="1"
+        match = re.search(r"มาตรา\s*([^\s(]+)(?:\(([^)]+)\))?", citation)
+        if match:
+            gold_art = match.group(1).strip()
+            gold_para = match.group(2).strip() if match.group(2) else None
 
-        if article_no and article_no in cite_clean:
-            if "(" in cite_clean:
-                sub_part = cite_clean[cite_clean.find("(") : cite_clean.find(")") + 1]
-                sub_num = sub_part.strip("()")
-                if (paragraph_no and paragraph_no == sub_num) or (sub_part in text):
+            # ตรวจสอบว่า article_no ตรงกันหรือไม่
+            if art_no and art_no == gold_art:
+                if gold_para:
+                    # ถ้าโจทย์ระบุอนุมาตรา ต้องตรงทั้ง paragraph_no หรือมี "(X)" ใน text
+                    if para_no == gold_para or f"({gold_para})" in text:
+                        return True
+                else:
                     return True
-            else:
+
+            # กรณี Chunk ไม่มี metadata: ตรวจจับ "มาตรา <เลข>" แบบเจาะจง (ไม่เอาตัวเลขลอยๆ)
+            exact_pattern = rf"มาตรา\s*{re.escape(gold_art)}"
+            if re.search(exact_pattern, text) and (
+                not gold_para or f"({gold_para})" in text
+            ):
                 return True
 
     return False
@@ -75,6 +86,9 @@ def check_match(gold_citations: list[str], hit: dict) -> bool:
 def benchmark_model(
     model_name: str, chunks: list[Chunk], eval_cases: list[dict]
 ) -> dict:
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
+
     print("\n========================================================")
     print(f"🚀 กำลังทดสอบโมเดล: {model_name}")
     print("========================================================")
