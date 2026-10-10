@@ -2,9 +2,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from scripts.benchmark_embedding import load_chunks
 from src.retrieval.embedder import DenseEmbedder
 from src.retrieval.vector_store import QdrantVectorStore
-from scripts.benchmark_embedding import load_chunks
 
 QUERIES = [
     "ทำงานฟรีแลนซ์ รับจ้างทั่วไป ไม่ใช่วิชาชีพ หักค่าใช้จ่ายเหมาได้เท่าไหร่",

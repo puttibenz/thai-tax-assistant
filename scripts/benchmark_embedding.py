@@ -1,7 +1,8 @@
-import sys
 import json
+import sys
 import time
 from pathlib import Path
+
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -60,13 +61,13 @@ def check_match(gold_citations: list[str], hit: dict) -> bool:
             return True
 
         if article_no and article_no in cite_clean:
-            sub_part = cite_clean[cite_clean.find("(") : cite_clean.find(")") + 1]
-            sub_num = sub_part.strip("()")
-            if (paragraph_no and paragraph_no == sub_num) or (sub_part in text):
-                return True
-
+            if "(" in cite_clean:
+                sub_part = cite_clean[cite_clean.find("(") : cite_clean.find(")") + 1]
+                sub_num = sub_part.strip("()")
+                if (paragraph_no and paragraph_no == sub_num) or (sub_part in text):
+                    return True
             else:
-                return False
+                return True
 
     return False
 

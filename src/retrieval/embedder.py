@@ -1,4 +1,3 @@
-from typing import List
 import torch
 from sentence_transformers import SentenceTransformer
 
@@ -20,8 +19,8 @@ class DenseEmbedder:
         return self._dimension
 
     def embed_documents(
-        self, texts: List[str], batch_size: int = 32
-    ) -> List[List[float]]:
+        self, texts: list[str], batch_size: int = 32
+    ) -> list[list[float]]:
         prepared_texts = [f"passage: {t}" for t in texts] if self.is_e5 else texts
 
         embeddings = self.model.encode(

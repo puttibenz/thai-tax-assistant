@@ -1,8 +1,10 @@
 import uuid
 from pathlib import Path
-from typing import Any, List
+from typing import Any
+
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
+
 from src.chunking.schema import Chunk
 
 
@@ -34,7 +36,7 @@ class QdrantVectorStore:
             )
 
     def upsert_chunks(
-        self, chunks: List[Chunk], embeddings: List[List[float]], batch_size: int = 64
+        self, chunks: list[Chunk], embeddings: list[list[float]], batch_size: int = 64
     ):
         points = []
         for chunk, vector in zip(chunks, embeddings):
@@ -58,7 +60,7 @@ class QdrantVectorStore:
             batch = points[i : i + batch_size]
             self.client.upsert(collection_name=self.collection_name, points=batch)
 
-    def search(self, query_vector: List[float], limit: int = 5) -> List[dict[str, Any]]:
+    def search(self, query_vector: list[float], limit: int = 5) -> list[dict[str, Any]]:
         response = self.client.query_points(
             collection_name=self.collection_name,
             query=query_vector,
