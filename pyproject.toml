@@ -32,5 +32,13 @@ url = "https://download.pytorch.org/whl/cu124"
 explicit = true
 
 [tool.uv.sources]
-torch = { index = "pytorch-cu124" }
-torchvision = { index = "pytorch-cu124" }
+torch = [
+  { index = "pytorch-cu124", marker = "platform_system == 'Windows'" },
+]
+torchvision = [
+  { index = "pytorch-cu124", marker = "platform_system == 'Windows'" },
+]
+
+# ล็อกให้ Pytest ค้นหาเฉพาะในโฟลเดอร์ tests เท่านั้น (ไม่ไปยุ่งกับ scripts/)
+[tool.pytest.ini_options]
+testpaths = ["tests"]
