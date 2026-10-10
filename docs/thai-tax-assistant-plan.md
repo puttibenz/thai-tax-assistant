@@ -412,11 +412,12 @@ PR คือจุดรีวิวและบันทึกประวั�
 ### เฟส 2: Retrieval
 
 #### สัปดาห์ที่ 5 — Embeddings & Vector Index
+#### สัปดาห์ที่ 5 — Embeddings & Vector Index
 **งาน**
-- [ ] เลือก vector store (Qdrant / pgvector) และบันทึกเหตุผล
-- [ ] ทดลอง embedding อย่างน้อย 2 ตัว (เช่น bge-m3, multilingual-e5) บน dev set
-- [ ] วัด Recall@k และ MRR เทียบกันพร้อมเวลาและหน่วยความจำที่ใช้
-- [ ] วิเคราะห์ข้อผิดพลาด: คำถามไหนหาไม่เจอ และเพราะอะไร
+- [x] เลือก vector store (Qdrant / pgvector) และบันทึกเหตุผล
+- [x] ทดลอง embedding อย่างน้อย 2 ตัว (เช่น bge-m3, multilingual-e5) บน dev set
+- [x] วัด Recall@k และ MRR เทียบกันพร้อมเวลาและหน่วยความจำที่ใช้
+- [x] วิเคราะห์ข้อผิดพลาด: คำถามไหนหาไม่เจอ และเพราะอะไร
 
 **Self-test:** embedding ทำงานอย่างไร? ทำไมภาษาไทยจึงยากกว่า? Recall@k กับ MRR ต่างกันอย่างไร?
 **Exit Criteria:** มี dense retrieval baseline พร้อมตัวเลขและ error analysis
