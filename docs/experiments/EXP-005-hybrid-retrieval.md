@@ -24,5 +24,5 @@
    - การรัน Cross-Encoder บน CPU มี Latency เฉลี่ยถึง 87 วินาทีต่อคำถาม ซึ่งไม่เหมาะกับการนำไปเสิร์ฟจริงแบบ Real-time เว้นแต่จะเปิดใช้งาน GPU (CUDA) หรือลด Candidate pool เหลือ 5–8 ชิ้น
 
 ## 3. ข้อสรุปและการตัดสินใจ (Decision for Pipeline Architecture)
-- **Production / Fast Path:** ใช้ **Hybrid Search (Dense + BM25 with RRF)** เป็น Default Retriever หลัก เพราะให้ Recall 100%, MRR 1.000 และ Latency เพียง ~124 ms
+- **Production / Fast Path:** ใช้ **Hybrid Search (Dense + BM25 with RRF)** เป็น Default Retriever หลัก เพราะให้ Recall 100%, MRR 1.000 และ Latency เพียง ~35 ms
 - **High-Precision Mode:** เปิดใช้ Reranker เฉพาะกรณีที่รันบน GPU หรือใช้เป็น Background Filter ในการประเมินผลเชิงลึก

@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from pythainlp import word_tokenize
-from rank_bm25 import BM25Okapi
+from rank_bm25 import BM25Plus
 
 from src.chunking.schema import Chunk
 
@@ -20,13 +20,13 @@ def tokenize_text(text: str) -> list[str]:
 
 class BM25Retriever:
     def __init__(self):
-        self.bm25: BM25Okapi | None = None
+        self.bm25: BM25Plus | None = None
         self.chunks: list[Chunk] = []
 
     def index_chunks(self, chunks: list[Chunk]):
         self.chunks = chunks
         tokenized_corpus = [tokenize_text(c.text) for c in chunks]
-        self.bm25 = BM25Okapi(tokenized_corpus)
+        self.bm25 = BM25Plus(tokenized_corpus)
 
     def search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
         if self.bm25 is None:
@@ -41,8 +41,11 @@ class BM25Retriever:
         # 1. คำนวณคะแนน BM25 ของทุกเอกสาร
         scores = self.bm25.get_scores(query_tokens)
 
-        # 2. จัดอันดับหา Top-K (เรียงคะแนนจากมากไปน้อย)
-        top_indices = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[
+        # 2. คัดเฉพาะ index ที่มีคะแนนมากกว่า 0 เท่านั้น
+        positive_indices = [i for i, s in enumerate(scores) if s > 0]
+
+        # 3. จัดอันดับหา Top-K (เรียงคะแนนจากมากไปน้อย)
+        top_indices = sorted(positive_indices, key=lambda i: scores[i], reverse=True)[
             :limit
         ]
 
