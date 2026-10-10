@@ -20,6 +20,8 @@ ENV/
 data/raw/
 data/processed/*
 !data/processed/tables/
+data/processed/qdrant/
+data/qdrant/
 models/
 *.pt
 *.bin
