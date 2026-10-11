@@ -1,7 +1,7 @@
-from collections import defaultdict
 import json
-from pathlib import Path
 import random
+from collections import defaultdict
+from pathlib import Path
 
 SEED = 42
 DEV_RATIO = 0.65

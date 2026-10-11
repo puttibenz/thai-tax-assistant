@@ -1,4 +1,5 @@
 import os
+
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -32,6 +33,6 @@ class TaxGenerator:
             )
 
             return response.text or ""
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"[GenAI Error]: {e}")
             return ""

@@ -1,7 +1,7 @@
-from pathlib import Path
 import re
 import sys
 import time
+from pathlib import Path
 
 sys.path.append(str(Path(__file__).parent.parent))
 from src.chunking.schema import Chunk
@@ -101,7 +101,7 @@ def main():
     recall_pct = (retrieval_hits / lookup_count * 100) if lookup_count else 100.0
 
     # สร้างรายงาน Markdown สำหรับ PR Comment
-    report = f"""### 🧪 CI Eval Smoke Test Report
+    report = rf"""### 🧪 CI Eval Smoke Test Report
 > **Triggered on Pull Request** | Execution Time: `{elapsed}s`
 
 | Layer / Metric | Target | Score | Status |

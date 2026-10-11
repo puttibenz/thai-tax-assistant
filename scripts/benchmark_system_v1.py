@@ -1,10 +1,9 @@
 import json
-from pathlib import Path
 import random
 import re
 import sys
 import time
-
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.chunking.schema import Chunk
@@ -95,7 +94,7 @@ def main():
             with open(out_file, "r", encoding="utf-8") as f:
                 results = json.load(f)
             print(f"🔄 ตรวจพบผลเดิม {len(results)} ข้อ จะรันต่อข้อที่เหลือ...")
-        except Exception:
+        except Exception:  # noqa: BLE001
             results = []
 
     completed_ids = {r["id"] for r in results}
@@ -165,7 +164,7 @@ def main():
                 generated_answer=ans,
                 expected_answer=case.get("expected_answer", ""),
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             print(f"  ⚠️ Judge Error: {e}")
             judge_res = {"faithfulness": 0, "correctness": 0}
         record = {

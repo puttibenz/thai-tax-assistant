@@ -2,6 +2,7 @@ import json
 import os
 import time
 from pathlib import Path
+
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
@@ -89,7 +90,7 @@ if __name__ == "__main__":
                         f.write(json.dumps(item, ensure_ascii=False) + "\n")
                         f.flush()
                     print(f"  ✅ สำเร็จ! (รวมเพิ่มเป็น {current_id - 141} ข้อ)")
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     print(f"  ⚠️ รอบที่ {attempt} ติด Error: {e} -> รอ 5 วินาทีก่อนลองใหม่...")
                     time.sleep(5)
 

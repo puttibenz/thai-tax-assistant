@@ -1,10 +1,11 @@
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.append(str(Path(__file__).parent.parent))
+from unittest.mock import MagicMock
+
 from src.generation.generator import TaxGenerator
 from src.generation.prompt import SYSTEM_INSTRUCTION
-from unittest.mock import MagicMock
 
 
 def test_tax_generator_success():
