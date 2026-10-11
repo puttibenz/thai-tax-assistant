@@ -4,10 +4,9 @@ import time
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).parent.parent))
-from src.chunking.schema import Chunk
+from src.chunking.schema import Chunk, ChunkMetadata, DocumentType
 from src.evaluation.citation import normalize_citation, verify_citations
 from src.retrieval.bm25 import BM25Retriever
-from src.chunking.schema import ChunkMetadata, DocumentType
 
 
 def load_chunks(file_path="data/processed/chunks.jsonl") -> list[Chunk]:
