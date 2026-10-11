@@ -35,6 +35,21 @@ def test_format_context_chunk_fallback():
     assert "ไม่ระบุแหล่งที่มา" in result
 
 
+def test_format_context_chunk_nested_metadata():
+    # ทดสอบกรณี dict ที่มี metadata ซ้อน (output จาก search หรือ schema)
+    chunk = {
+        "text": "ข้อความจากระบบสืบค้น",
+        "metadata": {
+            "article_no": "ม. 47",
+            "source": "ประมวลรัษฎากร",
+        },
+    }
+    result = format_context_chunk(chunk, index=3)
+    assert "[เอกสารที่ 3]" in result
+    assert "มาตรา: ม. 47" in result
+    assert "ข้อความจากระบบสืบค้น" in result
+
+
 def test_format_context_chunks_empty():
     result = format_context_chunks([])
     assert result == "(ไม่มีเอกสารอ้างอิงที่เกี่ยวข้อง)"

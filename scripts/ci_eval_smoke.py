@@ -3,6 +3,9 @@ import sys
 import time
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 sys.path.append(str(Path(__file__).parent.parent))
 from src.chunking.schema import Chunk, ChunkMetadata, DocumentType
 from src.evaluation.citation import normalize_citation, verify_citations
@@ -94,7 +97,8 @@ def check_hit(gold_citations: list[str], chunks: list[dict]) -> bool:
             content = ch.get("content") or ""
             if art and (norm_gold in art or base_gold in art):
                 return True
-            if f"มาตรา {base_gold}" in content or f"ม. {base_gold}" in content:
+            pattern = rf"(?:มาตรา|ม\.)\s*{re.escape(base_gold)}(?!\d)"
+            if re.search(pattern, content):
                 return True
     return False
 

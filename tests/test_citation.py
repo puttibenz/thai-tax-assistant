@@ -65,3 +65,22 @@ def test_verify_citations_fallback_to_content():
 
     assert res["precision"] == 1.0
     assert res["has_hallucination"] is False
+
+
+def test_verify_citations_partial_number_not_supported():
+    # อ้าง [ม. 4] แต่เนื้อหามีแค่ 'มาตรา 40' ต้องไม่ match กัน
+    answer = "ตามที่ระบุใน [ม. 4]"
+    chunks = [{"article_no": None, "content": "ตามความใน มาตรา 40 แห่งประมวลรัษฎากร..."}]
+    res = verify_citations(answer, chunks)
+
+    assert res["precision"] == 0.0
+    assert res["has_hallucination"] is True
+    assert "4" in res["hallucinated_citations"]
+
+
+def test_verify_citations_empty_answer():
+    # กรณีคำตอบว่างเปล่าจาก API error
+    res = verify_citations("", [])
+    assert res["precision"] == 0.0
+    assert res["has_hallucination"] is False
+    assert res["cited_articles"] == []

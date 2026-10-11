@@ -5,6 +5,9 @@ import sys
 import time
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.chunking.schema import Chunk
 from src.evaluation.citation import normalize_citation, verify_citations
@@ -64,7 +67,8 @@ def check_retrieval_hit(
             content = ch.get("content") or ""
             if chunk_art and (norm_gold in chunk_art or base_gold in chunk_art):
                 return True
-            if f"มาตรา {base_gold}" in content or f"ม. {base_gold}" in content:
+            pattern = rf"(?:มาตรา|ม\.)\s*{re.escape(base_gold)}(?!\d)"
+            if re.search(pattern, content):
                 return True
     return False
 
@@ -153,7 +157,11 @@ def main():
             or "ขออภัย" in ans
         )
         refusal_expected = case.get("type") in ["out_of_scope", "adversarial"]
-        refusal_correct = is_refusal if refusal_expected else None
+        if refusal_expected:
+            refusal_correct = is_refusal
+        else:
+            # คำถามปกติแต่ระบบตอบปฏิเสธ (False Refusal) ถือว่าไม่ถูกต้อง
+            refusal_correct = not is_refusal
 
         # 5. LLM-as-a-Judge Layer
         context_str = format_context_chunks(retrieved_chunks)

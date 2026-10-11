@@ -59,4 +59,21 @@ class TaxJudge:
             ),
         )
 
-        return json.loads(response.text)
+        try:
+            data = json.loads(response.text or "{}")
+            if isinstance(data, dict):
+                return {
+                    "faithfulness": int(data.get("faithfulness", 0)),
+                    "faithfulness_reason": str(data.get("faithfulness_reason", "")),
+                    "correctness": int(data.get("correctness", 0)),
+                    "correctness_reason": str(data.get("correctness_reason", "")),
+                }
+        except Exception:  # noqa: BLE001, S110
+            pass
+
+        return {
+            "faithfulness": 0,
+            "faithfulness_reason": "Failed to parse judge JSON response",
+            "correctness": 0,
+            "correctness_reason": "Failed to parse judge JSON response",
+        }

@@ -43,3 +43,23 @@ def test_judge_case_success():
     assert kwargs["config"].temperature == 0.0
     assert kwargs["config"].response_mime_type == "application/json"
     assert kwargs["config"].system_instruction == JUDGE_SYSTEM_INSTRUCTION
+
+
+def test_judge_case_fallback_on_invalid_json():
+    # จำลอง response ที่ไม่ใช่ JSON ที่ถูกต้อง
+    mock_client = MagicMock()
+    mock_response = MagicMock()
+    mock_response.text = "Internal Server Error or non-json"
+    mock_client.models.generate_content.return_value = mock_response
+
+    judge = TaxJudge(client=mock_client)
+    res = judge.judge_case(
+        question="คำถาม",
+        context="บริบท",
+        generated_answer="คำตอบ",
+        expected_answer="เฉลย",
+    )
+
+    assert res["faithfulness"] == 0
+    assert res["correctness"] == 0
+    assert "Failed to parse" in res["faithfulness_reason"]

@@ -17,12 +17,30 @@ SYSTEM_INSTRUCTION = f"""คุณคือผู้เชี่ยวชาญ�
 
 
 def format_context_chunk(chunk: dict, index: int) -> str:
-    # ป้องกัน KeyError ด้วย .get() และ fallback ค่าเริ่มต้น
-    article = chunk.get("article_no") or "ไม่ระบุมาตรา"
-    source = chunk.get("source") or chunk.get("title") or "ไม่ระบุแหล่งที่มา"
-    content = (chunk.get("content") or "").strip()
+    # รองรับทั้ง Chunk object, dict ที่มี metadata ซ้อน, และ dict แบบแบน
+    if hasattr(chunk, "metadata"):
+        article = getattr(chunk.metadata, "article_no", None) or "ไม่ระบุมาตรา"
+        source = (
+            getattr(chunk.metadata, "source", None)
+            or getattr(chunk.metadata, "title", None)
+            or "ไม่ระบุแหล่งที่มา"
+        )
+        content = (getattr(chunk, "text", "") or "").strip()
+    elif (
+        isinstance(chunk, dict)
+        and "metadata" in chunk
+        and isinstance(chunk["metadata"], dict)
+    ):
+        meta = chunk["metadata"]
+        article = meta.get("article_no") or "ไม่ระบุมาตรา"
+        source = meta.get("source") or meta.get("title") or "ไม่ระบุแหล่งที่มา"
+        content = (chunk.get("text") or chunk.get("content") or "").strip()
+    else:
+        article = chunk.get("article_no") or "ไม่ระบุมาตรา"
+        source = chunk.get("source") or chunk.get("title") or "ไม่ระบุแหล่งที่มา"
+        content = (chunk.get("content") or chunk.get("text") or "").strip()
 
-    return f"[เอกสารที่ {index}] มาตรา: {article} | ที่มา: {source}\n" f"เนื้อหา: {content}"
+    return f"[เอกสารที่ {index}] มาตรา: {article} | ที่มา: {source}\nเนื้อหา: {content}"
 
 
 def format_context_chunks(chunks: list[dict]) -> str:

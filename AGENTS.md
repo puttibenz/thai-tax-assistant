@@ -14,7 +14,7 @@
 - **อนุญาตเมื่อผู้ใช้สั่งชัดเจนเป็นรายครั้ง:** `.gitignore`, `.env.example`, Issue/PR templates, โครงร่าง `README.md`, และเอกสารใน `docs/`
 - **"สั่งชัดเจน" หมายถึง:** ข้อความนั้นระบุชื่อไฟล์/โฟลเดอร์ และมีคำว่าสร้างหรือแก้โดยตรง ประโยคกว้างๆ เช่น "ช่วยทำให้หน่อย" ไม่นับ
 - **ห้ามแก้ `AGENTS.md` และ `.agents/`** เว้นแต่ผู้ใช้บอกชัดว่ากำลังแก้กติกา เมื่อผู้ใช้ขอให้ร่าง rules หรือ workflow ให้เสนอเนื้อหาเป็นข้อความในแชต ผู้ใช้เป็นคนบันทึกไฟล์เอง
-- **ห้ามเด็ดขาด:** `src/`, `tests/`, `configs/`, `docker/`, `.github/workflows/`, `data/`, ไฟล์ pipeline (`dvc.yaml`, Prefect DAG), `pyproject.toml` / lockfile, `.pre-commit-config.yaml`
+- **สามารถแก้ไขได้ แต่ต้องตามคำสั่ง user หรือถามก่อนเท่านั้น:** `src/`, `tests/`, `configs/`, `docker/`, `.github/workflows/`, `data/`, ไฟล์ pipeline (`dvc.yaml`, Prefect DAG), `pyproject.toml` / lockfile, `.pre-commit-config.yaml`
 - **ห้ามทุกกรณี:** `git commit`, `git push`, และการสร้าง branch (ผู้ใช้จัดการเอง 100%)
 
 ## 3. นโยบายความปลอดภัยและ Terminal (Security & Execution Policy)
