@@ -21,7 +21,7 @@ class SyntheticDataGenerator:
     def __init__(
         self,
         client: genai.Client | None = None,
-        model_name: str = "gemini-3.8-flash",
+        model_name: str = "gemini-3.5-flash-lite",
         chunks_path: str = "data/processed/chunks.jsonl",
         output_path: str = "data/processed/synthetic_raw.jsonl",
     ):
@@ -44,16 +44,31 @@ class SyntheticDataGenerator:
                     chunks.append(json.loads(line))
         return chunks
 
-    def _call_llm(self, prompt: str) -> str:
-        try:
-            response = self.client.models.generate_content(
-                model=self.model_name,
-                contents=prompt,
-            )
-            return response.text or ""
-        except Exception as e:  # noqa: BLE001
-            print(f"[GenAI Error]: {e}")
-            return ""
+    def _call_llm(
+        self, prompt: str, max_retries: int = 3, retry_delay: float = 5.0
+    ) -> str:
+        for attempt in range(1, max_retries + 1):
+            try:
+                response = self.client.models.generate_content(
+                    model=self.model_name,
+                    contents=prompt,
+                )
+                return response.text or ""
+            except Exception as e:  # noqa: BLE001
+                err_msg = str(e)
+                if "perday" in err_msg.lower() or "limit: 20" in err_msg:
+                    print(f"[Daily Limit Reached]: {err_msg[:120]}...", flush=True)
+                    return ""
+                if "429" in err_msg or "RESOURCE_EXHAUSTED" in err_msg:
+                    print(
+                        f"[Rate Limit]: 429 hit. Waiting {retry_delay}s before retry ({attempt}/{max_retries})...",
+                        flush=True,
+                    )
+                    time.sleep(retry_delay)
+                else:
+                    print(f"[GenAI Error]: {e}", flush=True)
+                    return ""
+        return ""
 
     def _clean_and_parse_json(self, raw_text: str) -> dict | None:
         # 1. ตัด tag markdown ออก
@@ -95,10 +110,10 @@ class SyntheticDataGenerator:
         num_samples: int = 50,
         refusal_ratio: float = 0.3,
         seed: int | None = 42,
-        delay_seconds: float = 0.5,
+        delay_seconds: float = 4.5,
     ) -> int:
         if not self.chunks:
-            print("[Error]: No chunks loaded to generate dataset.")
+            print("[Error]: No chunks loaded to generate dataset.", flush=True)
             return 0
 
         if seed is not None:
@@ -108,8 +123,12 @@ class SyntheticDataGenerator:
         out_file.parent.mkdir(parents=True, exist_ok=True)
 
         success_count = 0
+        attempts = 0
+        max_attempts = num_samples * 2
+
         with open(out_file, "a", encoding="utf-8") as f:
-            for _ in range(num_samples):
+            while success_count < num_samples and attempts < max_attempts:
+                attempts += 1
                 chunk = random.choice(self.chunks)
                 is_refusal = random.random() < refusal_ratio
 
@@ -128,8 +147,12 @@ class SyntheticDataGenerator:
                     f.write(json.dumps(record, ensure_ascii=False) + "\n")
                     f.flush()
                     success_count += 1
+                    print(
+                        f" -> Generated sample {success_count}/{num_samples} ({sample_type})",
+                        flush=True,
+                    )
 
-                if delay_seconds > 0:
+                if delay_seconds > 0 and success_count < num_samples:
                     time.sleep(delay_seconds)
 
         return success_count
