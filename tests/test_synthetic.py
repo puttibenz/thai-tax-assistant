@@ -10,6 +10,9 @@ from src.generation.prompt import (
     SYSTEM_INSTRUCTION,
     build_grounded_gen_prompt,
     build_refusal_gen_prompt,
+    build_user_prompt,
+    format_context_chunk,
+    format_context_chunks,
 )
 from src.generation.synthetic import SyntheticDataGenerator
 
@@ -46,6 +49,15 @@ def test_clean_and_parse_json_markdown_wrapped():
     assert parsed is not None
     assert parsed["question"] == "คำถาม"
     assert parsed["answer"] == "คำตอบ [ม. 40]"
+
+
+def test_clean_and_parse_json_markdown_with_surrounding_text():
+    generator = SyntheticDataGenerator(client=MagicMock(), chunks_path="dummy.jsonl")
+    raw_text = 'Here is the JSON:\n```json\n{"question": "คำถามรอบนอก", "answer": "คำตอบรอบนอก [ม. 40]"}\n```\nHope it helps!'
+    parsed = generator._clean_and_parse_json(raw_text)
+    assert parsed is not None
+    assert parsed["question"] == "คำถามรอบนอก"
+    assert parsed["answer"] == "คำตอบรอบนอก [ม. 40]"
 
 
 def test_clean_and_parse_json_invalid():
@@ -115,3 +127,32 @@ def test_generate_loop_with_mock(tmp_path):
     assert len(lines) == 3
     assert lines[0]["messages"][0]["role"] == "system"
     assert lines[0]["messages"][2]["content"] == "คำตอบสุ่ม [ม. 40]"
+
+
+def test_prompt_context_formatting():
+    chunks = [
+        {
+            "text": "ข้อความที่ 1",
+            "metadata": {"article_no": "40(1)", "source": "ประมวลรัษฎากร"},
+        },
+        {
+            "content": "ข้อความที่ 2",
+            "article_no": "47",
+            "source": "คู่มือยื่นแบบ",
+        },
+    ]
+
+    formatted_single = format_context_chunk(chunks[0], index=1)
+    assert "[เอกสารที่ 1] มาตรา: 40(1)" in formatted_single
+    assert "ข้อความที่ 1" in formatted_single
+
+    formatted_all = format_context_chunks(chunks)
+    assert "[เอกสารที่ 1]" in formatted_all
+    assert "[เอกสารที่ 2]" in formatted_all
+
+    empty_context = format_context_chunks([])
+    assert empty_context == "(ไม่มีเอกสารอ้างอิงที่เกี่ยวข้อง)"
+
+    user_prompt = build_user_prompt("ถามเรื่องภาษี", chunks)
+    assert "บริบทเอกสารอ้างอิง:" in user_prompt
+    assert "คำถาม:\nถามเรื่องภาษี" in user_prompt

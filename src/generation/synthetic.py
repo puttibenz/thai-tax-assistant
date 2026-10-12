@@ -71,8 +71,9 @@ class SyntheticDataGenerator:
         return ""
 
     def _clean_and_parse_json(self, raw_text: str) -> dict | None:
-        # 1. ตัด tag markdown ออก
-        cleaned = re.sub(r"```(?:json)?\s*([\s\S]*?)\s*```", r"\1", raw_text).strip()
+        # 1. ดึงเฉพาะเนื้อหาใน markdown code block ถ้ามี หรือใช้ raw text
+        match = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", raw_text)
+        cleaned = match.group(1).strip() if match else raw_text.strip()
         try:
             data = json.loads(cleaned)
             # ตรวจสอบว่ามีคีย์ question และ answer ครบ

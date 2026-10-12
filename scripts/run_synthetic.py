@@ -81,7 +81,7 @@ def main():
         print(f"\n[Step 1/2] Generating {args.num_samples} synthetic samples...")
         print(f" - Model: {args.model_name}")
         print(f" - Refusal Ratio: {args.refusal_ratio * 100:.0f}%")
-        print(f" - Delay between calls: {args.delay}s (respecting 5 RPM limit)")
+        print(f" - Delay between calls: {args.delay}s (respecting rate limits)")
         print(f" - Raw Output: {args.raw_output}")
 
         generator = SyntheticDataGenerator(

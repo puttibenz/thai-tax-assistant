@@ -1,3 +1,5 @@
+from typing import Any
+
 # 1. ข้อความมาตรฐานสำหรับการปฏิเสธ (ใช้ร่วมกับทั้ง Generator และ Eval harness)
 REFUSAL_INSUFFICIENT_CONTEXT = "ขออภัย ข้อมูลในเอกสารอ้างอิงไม่เพียงพอที่จะตอบคำถามนี้"
 REFUSAL_OUT_OF_SCOPE = "ขออภัย ระบบนี้ให้บริการเฉพาะข้อมูลภาษีเงินได้บุคคลธรรมดา ปีภาษี 2568 เท่านั้น"
@@ -49,7 +51,7 @@ PROMPT_GEN_REFUSAL = f"""คุณคือผู้เชี่ยวชาญ�
 }}}}"""
 
 
-def format_context_chunk(chunk: dict, index: int) -> str:
+def format_context_chunk(chunk: dict | Any, index: int) -> str:
     # รองรับทั้ง Chunk object, dict ที่มี metadata ซ้อน, และ dict แบบแบน
     if hasattr(chunk, "metadata"):
         article = getattr(chunk.metadata, "article_no", None) or "ไม่ระบุมาตรา"
@@ -76,7 +78,7 @@ def format_context_chunk(chunk: dict, index: int) -> str:
     return f"[เอกสารที่ {index}] มาตรา: {article} | ที่มา: {source}\nเนื้อหา: {content}"
 
 
-def format_context_chunks(chunks: list[dict]) -> str:
+def format_context_chunks(chunks: list[dict | Any]) -> str:
     if not chunks:
         return "(ไม่มีเอกสารอ้างอิงที่เกี่ยวข้อง)"
 
@@ -86,9 +88,9 @@ def format_context_chunks(chunks: list[dict]) -> str:
     return "\n\n".join(formatted_list)
 
 
-def build_user_prompt(query: str, chunks: list[dict]) -> str:
+def build_user_prompt(query: str, chunks: list[dict | Any]) -> str:
     context_text = format_context_chunks(chunks)
-    return f"บริบทเอกสารอ้างอิง:\n" f"{context_text}\n\n" f"คำถาม:\n" f"{query.strip()}"
+    return f"บริบทเอกสารอ้างอิง:\n{context_text}\n\nคำถาม:\n{query.strip()}"
 
 
 def build_grounded_gen_prompt(context: str) -> str:
