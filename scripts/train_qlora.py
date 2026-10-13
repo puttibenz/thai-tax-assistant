@@ -1,6 +1,9 @@
 import argparse
+import sys
 
 import torch
+import trl.trainer.sft_trainer
+import trl.trainer.utils
 from datasets import load_dataset
 from peft import LoraConfig, prepare_model_for_kbit_training
 from transformers import (
@@ -10,13 +13,29 @@ from transformers import (
 )
 from trl import SFTConfig, SFTTrainer
 
-import sys
-
 # ป้องกัน Windows console encoding error (CP1252) กับข้อความภาษาไทยและ Emoji
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
+
+# ป้องกัน fused_lm_head บน Windows Native เนื่องจาก Triton kernel (_ChunkedLogProbFunction) ไม่รองรับบน Windows
+trl.trainer.sft_trainer.add_fused_lm_head = lambda *args, **kwargs: None
+trl.trainer.utils.add_fused_lm_head = lambda *args, **kwargs: None
+
+
+class WindowsSFTTrainer(SFTTrainer):
+    """SFTTrainer สำหรับ Windows Native: bypass fused_lm_head (Triton) และใช้ compute_loss ดั้งเดิมของ Trainer"""
+
+    def compute_loss(
+        self, model, inputs, return_outputs=False, num_items_in_batch=None
+    ):
+        return super(SFTTrainer, self).compute_loss(
+            model,
+            inputs,
+            return_outputs=return_outputs,
+            num_items_in_batch=num_items_in_batch,
+        )
 
 
 def parse_args() -> argparse.Namespace:
@@ -24,7 +43,10 @@ def parse_args() -> argparse.Namespace:
         description="QLoRA Fine-tuning for ThaiTax Assistant"
     )
     parser.add_argument(
-        "--model-id", type=str, default="Qwen/Qwen2.5-3B-Instruct", help="Base model ID"
+        "--model-id",
+        type=str,
+        default="Qwen/Qwen2.5-3B-Instruct",
+        help="Base model ID",
     )
     parser.add_argument(
         "--output-dir",
@@ -108,8 +130,17 @@ def prepare_datasets(tokenizer, is_sanity_check: bool = False):
         ]
         return {"text": texts}
 
-    train_ds = dataset["train"].map(format_chat_template, batched=True)
-    val_ds = dataset["val"].map(format_chat_template, batched=True)
+    # แปลงและลบคอลัมน์เดิมออก เพื่อให้เหลือเฉพาะคอลัมน์ text ตามที่ระบุใน dataset_text_field
+    train_ds = dataset["train"].map(
+        format_chat_template,
+        batched=True,
+        remove_columns=dataset["train"].column_names,
+    )
+    val_ds = dataset["val"].map(
+        format_chat_template,
+        batched=True,
+        remove_columns=dataset["val"].column_names,
+    )
 
     if is_sanity_check:
         print("🧪 โหมด Sanity Check: ดึงเฉพาะ 15 ตัวอย่างแรกเพื่อทดสอบ Overfit")
@@ -138,11 +169,10 @@ def main():
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.05,
+        warmup_steps=0.05,
         optim="paged_adamw_8bit",
         gradient_checkpointing=True,
         logging_steps=1,
-        logging_dir=f"{args.output_dir}/runs",
         save_strategy="steps" if not args.sanity_check else "no",
         save_steps=20,
         eval_strategy="steps" if val_dataset is not None else "no",
@@ -151,15 +181,15 @@ def main():
         data_seed=42,
         report_to=["tensorboard"],
         dataset_text_field="text",
-        max_seq_length=2048,
+        max_length=2048,
     )
 
-    trainer = SFTTrainer(
+    trainer = WindowsSFTTrainer(
         model=model,
         train_dataset=train_dataset,
         eval_dataset=val_dataset,
         peft_config=peft_config,
-        tokenizer=tokenizer,
+        processing_class=tokenizer,
         args=training_args,
     )
 
