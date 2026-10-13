@@ -9,6 +9,14 @@ from typing import Any
 
 os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8")
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
 import torch
 from peft import PeftModel
 from transformers import (
@@ -17,20 +25,12 @@ from transformers import (
     BitsAndBytesConfig,
 )
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
-
-ROOT_DIR = Path(__file__).resolve().parent.parent
-
-sys.path.insert(0, str(ROOT_DIR))
-from src.chunking.schema import Chunk  # noqa: E402
-from src.generation.prompt import (  # noqa: E402
+from src.chunking.schema import Chunk
+from src.generation.prompt import (
     SYSTEM_INSTRUCTION,
     build_user_prompt,
 )
-from src.retrieval.bm25 import BM25Retriever  # noqa: E402
+from src.retrieval.bm25 import BM25Retriever
 
 BASE_MODEL_ID = "Qwen/Qwen2.5-3B-Instruct"
 ADAPTER_PATH = "models/qwen2.5-3b-thaitax-adapter"
