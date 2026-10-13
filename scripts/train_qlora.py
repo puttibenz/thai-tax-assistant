@@ -1,5 +1,15 @@
 import argparse
+import os
 import sys
+
+# ป้องกัน Memory Fragmentation บน CUDA
+os.environ["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
+
+# ป้องกัน Windows console encoding error (CP1252) กับข้อความภาษาไทยและ Emoji
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8")
 
 import torch
 import trl.trainer.sft_trainer
@@ -12,12 +22,6 @@ from transformers import (
     BitsAndBytesConfig,
 )
 from trl import SFTConfig, SFTTrainer
-
-# ป้องกัน Windows console encoding error (CP1252) กับข้อความภาษาไทยและ Emoji
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8")
 
 # ป้องกัน fused_lm_head บน Windows Native เนื่องจาก Triton kernel (_ChunkedLogProbFunction) ไม่รองรับบน Windows
 trl.trainer.sft_trainer.add_fused_lm_head = lambda *args, **kwargs: None
@@ -64,10 +68,22 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--lr", type=float, default=2e-4, help="Learning rate")
     parser.add_argument(
-        "--batch-size", type=int, default=2, help="Per device batch size"
+        "--batch-size",
+        type=int,
+        default=1,
+        help="Per device batch size (ปรับเป็น 1 เพื่อป้องกัน OOM บน 12GB VRAM)",
     )
     parser.add_argument(
-        "--grad-accum", type=int, default=4, help="Gradient accumulation steps"
+        "--grad-accum",
+        type=int,
+        default=8,
+        help="Gradient accumulation steps (1 * 8 = effective batch size 8)",
+    )
+    parser.add_argument(
+        "--max-seq-len",
+        type=int,
+        default=1536,
+        help="Maximum sequence length in tokens",
     )
     return parser.parse_args()
 
@@ -181,7 +197,8 @@ def main():
         data_seed=42,
         report_to=["tensorboard"],
         dataset_text_field="text",
-        max_length=2048,
+        max_length=args.max_seq_len,
+        torch_empty_cache_steps=1,
     )
 
     trainer = WindowsSFTTrainer(
