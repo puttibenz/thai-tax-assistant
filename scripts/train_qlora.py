@@ -185,7 +185,7 @@ def main():
         gradient_accumulation_steps=args.grad_accum,
         learning_rate=args.lr,
         lr_scheduler_type="cosine",
-        warmup_steps=0.05,
+        warmup_steps=2,
         optim="paged_adamw_8bit",
         gradient_checkpointing=True,
         logging_steps=1,
