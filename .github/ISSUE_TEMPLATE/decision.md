@@ -9,7 +9,7 @@ assignees: ''
 ## ปัญหาและบริบท (Context)
 
 ## ทางเลือกที่พิจารณา (Options Considered)
-1. 
-2. 
+1.
+2.
 
 ## ข้อสรุป (บันทึกลง Decision Log)

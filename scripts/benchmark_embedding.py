@@ -59,7 +59,10 @@ def check_match(gold_citations: list[str], hit: dict) -> bool:
             return True
 
         # 2. แกะเลขมาตราและอนุมาตราจาก citation เช่น "มาตรา 40(1)" -> gold_art="40", gold_para="1"
-        match = re.search(r"มาตรา\s*([0-9]+(?:\s*(?:ทวิ|ตรี|จัตวา|เบญจ|ฉ|สัตต|อัฐ|นว))?)(?:\(([^)]+)\))?", citation)
+        match = re.search(
+            r"มาตรา\s*([0-9]+(?:\s*(?:ทวิ|ตรี|จัตวา|เบญจ|ฉ|สัตต|อัฐ|นว))?)(?:\(([^)]+)\))?",
+            citation,
+        )
         if match:
             gold_art = match.group(1).strip()
             gold_para = match.group(2).strip() if match.group(2) else None

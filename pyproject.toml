@@ -49,3 +49,6 @@ torchvision = [
 # ล็อกให้ Pytest ค้นหาเฉพาะในโฟลเดอร์ tests เท่านั้น (ไม่ไปยุ่งกับ scripts/)
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E402"]
