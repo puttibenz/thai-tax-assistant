@@ -7,7 +7,6 @@ sys.path.append(str(Path(__file__).parent.parent))
 from src.agent.loop import AgentLoop, parse_tool_call
 from src.agent.tools import TaxTools, calculate_tax
 
-
 # =====================================================================
 # 1. Tests for parse_tool_call
 # =====================================================================

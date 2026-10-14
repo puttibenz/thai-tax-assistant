@@ -163,7 +163,7 @@ class TaxTools:
                     }
                     for r in results
                 ]
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001, S110
                 pass
 
         # Fallback keyword lookup บน memory chunks

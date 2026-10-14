@@ -1,6 +1,7 @@
 import json
 import re
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 
 def parse_tool_call(text: str) -> dict[str, Any] | None:

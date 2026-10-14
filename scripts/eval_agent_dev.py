@@ -178,12 +178,10 @@ def is_true_refusal(text: str) -> bool:
             return True
 
     # หากขึ้นต้นด้วยการขออภัยเพราะไม่มีข้อมูล
-    if text.strip().startswith("ขออภัย") and any(
-        w in text[:80] for w in ["ไม่มีข้อมูล", "ไม่เพียงพอ", "ไม่สามารถ"]
-    ):
-        return True
-
-    return False
+    return bool(
+        text.strip().startswith("ขออภัย")
+        and any(w in text[:80] for w in ["ไม่มีข้อมูล", "ไม่เพียงพอ", "ไม่สามารถ"])
+    )
 
 
 def run_benchmark(
