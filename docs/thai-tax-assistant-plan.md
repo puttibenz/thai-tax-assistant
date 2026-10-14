@@ -494,10 +494,10 @@ PR คือจุดรีวิวและบันทึกประวั�
 
 #### สัปดาห์ที่ 11 — Agent Loop + Tools
 **งาน**
-- [ ] เขียน agent loop เอง (ยังไม่ใช้ framework): parse tool call → รัน → ป้อนผลกลับ → จำกัดจำนวนรอบ
-- [ ] Tools: `search_law(query, year)`, `get_article(article_no)`, `calculate_tax(...)` (deterministic), `check_effective_date(...)`
-- [ ] Tool คำนวณภาษีต้องสร้างจาก **ตัวบทและอัตราของปีที่เลือกที่คุณตรวจเองจากแหล่งทางการ** พร้อม unit test ที่คำนวณมือเทียบ
-- [ ] จัดการ error ของ tool และ tool call ที่รูปแบบผิด
+- [x] เขียน agent loop เอง (ยังไม่ใช้ framework): parse tool call → รัน → ป้อนผลกลับ → จำกัดจำนวนรอบ
+- [x] Tools: `search_law(query, year)`, `get_article(article_no)`, `calculate_tax(...)` (deterministic), `check_effective_date(...)`
+- [x] Tool คำนวณภาษีต้องสร้างจาก **ตัวบทและอัตราของปีที่เลือกที่คุณตรวจเองจากแหล่งทางการ** พร้อม unit test ที่คำนวณมือเทียบ
+- [x] จัดการ error ของ tool และ tool call ที่รูปแบบผิด
 
 **Self-test:** ทำไมไม่ให้ LLM คำนวณภาษีเอง? Agent loop พังได้อย่างไรบ้าง?
 **Exit Criteria:** agent ตอบคำถามประเภท calculation และ multi-article ได้ดีขึ้นกว่า System v1 บน dev set
