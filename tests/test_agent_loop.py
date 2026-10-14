@@ -35,6 +35,24 @@ def test_parse_tool_call_no_tag():
     assert res is None
 
 
+def test_parse_tool_call_raw_json():
+    text = '{"name": "calculate_tax", "arguments": {"income_40_1": 500000, "income_other": 0, "deductions": 0}}'
+    res = parse_tool_call(text)
+    assert res is not None
+    assert res["name"] == "calculate_tax"
+    assert res["arguments"]["income_40_1"] == 500000
+
+
+def test_parse_tool_call_markdown():
+    text = """```json
+    {"name": "calculate_tax", "arguments": {"income_40_1": 500000}}
+    ```"""
+    res = parse_tool_call(text)
+    assert res is not None
+    assert res["name"] == "calculate_tax"
+    assert res["arguments"]["income_40_1"] == 500000
+
+
 def test_parse_tool_call_invalid_json():
     text = "<tool_call>{invalid json}</tool_call>"
     res = parse_tool_call(text)

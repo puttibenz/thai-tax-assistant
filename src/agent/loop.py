@@ -4,7 +4,7 @@ from typing import Any, Callable
 
 
 def parse_tool_call(text: str) -> dict[str, Any] | None:
-    """แกะข้อความเพื่อหาและแปลง <tool_call> JSON เป็น Python dictionary.
+    """แกะข้อความเพื่อหาและแปลง <tool_call> JSON หรือ raw tool call JSON เป็น Python dictionary.
 
     Args:
         text: ข้อความที่โมเดลส่งกลับมา
@@ -12,14 +12,33 @@ def parse_tool_call(text: str) -> dict[str, Any] | None:
     Returns:
         dict: {"name": str, "arguments": dict} ถ้าพบและ parse สำเร็จ
         dict: {"name": "__error__", "arguments": {...}} ถ้า JSON ผิดพลาด
-        None: ถ้าไม่พบแท็ก <tool_call>
+        None: ถ้าไม่พบ Tool Call
     """
+    raw_content = None
+
+    # 1. ลองค้นหาด้วยแท็ก <tool_call>...</tool_call>
     pattern = r"<tool_call>\s*(.*?)\s*</tool_call>"
     match = re.search(pattern, text, re.DOTALL)
-    if not match:
+    if match:
+        raw_content = match.group(1).strip()
+    else:
+        # 2. ลองค้นหาด้วย Markdown JSON codeblock เช่น ```json { ... } ```
+        md_pattern = r"```(?:json)?\s*(\{.*?\})\s*```"
+        md_match = re.search(md_pattern, text, re.DOTALL)
+        if md_match:
+            raw_content = md_match.group(1).strip()
+        else:
+            # 3. ลองค้นหา Raw JSON object ด้วย outermost braces { ... } เพื่อรองรับ nested dict
+            first_idx = text.find("{")
+            last_idx = text.rfind("}")
+            if first_idx != -1 and last_idx != -1 and last_idx > first_idx:
+                candidate = text[first_idx : last_idx + 1].strip()
+                if '"name"' in candidate:
+                    raw_content = candidate
+
+    if not raw_content:
         return None
 
-    raw_content = match.group(1).strip()
     try:
         parsed = json.loads(raw_content)
         if isinstance(parsed, dict) and "name" in parsed:
@@ -51,21 +70,21 @@ AGENT_SYSTEM_PROMPT = """คุณคือผู้เชี่ยวชาญ�
 คุณมีเครื่องมือช่วยเหลือ (Tools) สำหรับค้นหาข้อกฎหมายและคำนวณภาษีอย่างแม่นยำ
 
 รายการเครื่องมือที่ใช้งานได้:
-1. `search_law(query: str, year: int = 2568)`: ค้นหาตัวบทกฎหมายและคำแนะนำสรรพากรที่เกี่ยวข้อง
-2. `get_article(article_no: str)`: ดึงตัวบทมาตราฉบับเต็มเมื่อทราบเลขมาตรา เช่น 'ม. 40(1)' หรือ 'ม. 47'
-3. `calculate_tax(income_40_1: float, income_other: float, deductions: float)`: คำนวณภาษีเงินได้บุคคลธรรมดาแบบ deterministic
+1. `calculate_tax(income_40_1: float, other_income: float = 0.0, deductions: float = 60000.0)`: คำนวณภาษีเงินได้บุคคลธรรมดาแบบ deterministic
+2. `search_law(query: str, year: int = 2568)`: ค้นหาตัวบทกฎหมายและคำแนะนำสรรพากรที่เกี่ยวข้อง
+3. `get_article(article_no: str)`: ดึงตัวบทมาตราฉบับเต็มเมื่อทราบเลขมาตรา เช่น 'ม. 40(1)' หรือ 'ม. 47'
 4. `check_effective_date(article_no: str, year: int = 2568)`: ตรวจสอบสถานะและวันมีผลบังคับใช้ของกฎหมาย
 
 วิธีเรียกใช้เครื่องมือ:
-หากต้องการเรียกใช้เครื่องมือ ให้ตอบกลับด้วยรูปแบบนี้เท่านั้น:
+หากต้องการเรียกใช้เครื่องมือ ให้ตอบกลับด้วยรูปแบบ JSON นี้เท่านั้น (ห้ามพิมพ์ข้อความเกริ่นนำหรือคำอธิบายใดๆ ทั้งสิ้น):
 <tool_call>
-{"name": "ชื่อเครื่องมือ", "arguments": {"พารามิเตอร์": "ค่า"}}
+{"name": "calculate_tax", "arguments": {"income_40_1": 500000, "other_income": 0}}
 </tool_call>
 
 กฎเหล็ก:
-1. เมื่อได้ผลลัพธ์จากเครื่องมือเพียงพอแล้ว ให้สรุปคำตอบให้ผู้ใช้โดยไม่ต้องเรียกเครื่องมือซ้ำ
-2. ห้ามคำนวณตัวเลขภาษีเองเด็ดขาด ให้ใช้ `calculate_tax` เสมอ
-3. อ้างอิงมาตราในรูปแบบ `[ม. XX]` เสมอ และปฏิเสธอย่างสุภาพเมื่อไม่มีข้อมูลในฐานกฎหมาย"""
+1. หากคำถามมีตัวเลขรายได้หรือต้องการคำนวณภาษี ต้องเรียกใช้ `calculate_tax` ก่อนเสมอ ห้ามคำนวณหรือเดาตัวเลขเองเด็ดขาด
+2. ในรอบที่เรียกใช้เครื่องมือ ห้ามพิมพ์ข้อความภาษาไทย ให้ส่งเฉพาะแท็ก <tool_call> เท่านั้น
+3. เมื่อได้รับผลลัพธ์จากเครื่องมือใน <tool_response> แล้ว จึงสรุปคำตอบให้ผู้ใช้เป็นภาษาไทยอย่างละเอียด พร้อมอ้างอิงมาตราในรูปแบบ [ม. XX]"""
 
 
 class AgentLoop:
@@ -132,11 +151,12 @@ class AgentLoop:
                 try:
                     tool_fn = self.tools[tool_name]
                     result = tool_fn(**tool_args)
-                    tool_output = (
-                        json.dumps(result, ensure_ascii=False)
-                        if isinstance(result, (dict, list))
-                        else str(result)
-                    )
+                    if isinstance(result, dict) and "summary" in result:
+                        tool_output = f"{result['summary']}\n\n[ตัวเลขภาษีสุทธิที่ต้องชำระ: {result['final_tax_payable']:,.2f} บาท]"
+                    elif isinstance(result, (dict, list)):
+                        tool_output = json.dumps(result, ensure_ascii=False)
+                    else:
+                        tool_output = str(result)
                 except Exception as e:  # noqa: BLE001
                     tool_output = f"Error executing tool '{tool_name}': {e}"
             else:
