@@ -15,7 +15,7 @@
 - **"สั่งชัดเจน" หมายถึง:** ข้อความนั้นระบุชื่อไฟล์/โฟลเดอร์ และมีคำว่าสร้างหรือแก้โดยตรง ประโยคกว้างๆ เช่น "ช่วยทำให้หน่อย" ไม่นับ
 - **ห้ามแก้ `AGENTS.md` และ `.agents/`** เว้นแต่ผู้ใช้บอกชัดว่ากำลังแก้กติกา เมื่อผู้ใช้ขอให้ร่าง rules หรือ workflow ให้เสนอเนื้อหาเป็นข้อความในแชต ผู้ใช้เป็นคนบันทึกไฟล์เอง
 - **สามารถแก้ไขได้ แต่ต้องตามคำสั่ง user หรือถามก่อนเท่านั้น:** `src/`, `tests/`, `configs/`, `docker/`, `.github/workflows/`, `data/`, ไฟล์ pipeline (`dvc.yaml`, Prefect DAG), `pyproject.toml` / lockfile, `.pre-commit-config.yaml`
-- **สามารถทำได้ แต่ต้องแจ้งก่อนหรือ user สั่งเท่านั้น:** `git commit`, `git push`, และการสร้าง branch
+- **สามารถทำได้ แต่ต้องแจ้งก่อนหรือ user สั่งเท่านั้น:** `git commit`, `git push`, และการสร้าง branch, สามารถรันคำสั่งสร้าง Milestone และ Issues ได้บน terminal
 
 ## 3. นโยบายความปลอดภัยและ Terminal (Security & Execution Policy)
 - **Git อนุญาตเฉพาะ 5 คำสั่ง Read-only:** `git status`, `git diff`, `git log`, `git show`, `git blame` (คำสั่งอื่นถือว่าห้ามเด็ดขาด)

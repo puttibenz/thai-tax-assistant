@@ -97,6 +97,17 @@ def calculate_tax(
 
     final_tax = max(tax_method_1, tax_method_2)
 
+    statutory_citations = [
+        "ม. 40(1)",
+        "ม. 40(2)",
+        "ม. 42 ทวิ",
+        "ม. 47(1)(ก)",
+        "ม. 48(1)",
+        "ม. 48(2)",
+    ]
+    if float(social_security) > 0:
+        statutory_citations.append("ม. 47(1)(โ)")
+
     summary_text = (
         f"ผลการคำนวณภาษีเงินได้บุคคลธรรมดา ปีภาษี 2568:\n"
         f"- เงินได้พึงประเมินรวม: {total_income:,.2f} บาท (40(1): {inc_40_1:,.2f}, 40(2): {inc_40_2:,.2f}, อื่นๆ: {inc_other:,.2f})\n"
@@ -106,7 +117,8 @@ def calculate_tax(
         f"- ภาษีคำนวณตามอัตราก้าวหน้า: {tax_method_1:,.2f} บาท\n"
         f"- ภาษีขั้นต่ำ 0.5% (ถ้ามี): {tax_method_2:,.2f} บาท\n"
         f"- ยอดภาษีสุทธิที่ต้องชำระ: {final_tax:,.2f} บาท (หรือ {int(final_tax):,} บาท)\n"
-        f"วิธีการคำนวณ: {'วิธีที่ 1 (อัตราก้าวหน้า)' if final_tax == tax_method_1 else 'วิธีที่ 2 (ภาษีขั้นต่ำ 0.5%)'}"
+        f"วิธีการคำนวณ: {'วิธีที่ 1 (อัตราก้าวหน้า)' if final_tax == tax_method_1 else 'วิธีที่ 2 (ภาษีขั้นต่ำ 0.5%)'}\n"
+        f"[อ้างอิงมาตราที่เกี่ยวข้อง: {', '.join(statutory_citations)} [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ]]"
     )
 
     return {
@@ -124,6 +136,7 @@ def calculate_tax(
         else "วิธีที่ 2 (ภาษีขั้นต่ำ 0.5%)",
         "bracket_details": bracket_breakdowns,
         "summary": summary_text,
+        "statutory_citations": statutory_citations,
     }
 
 
