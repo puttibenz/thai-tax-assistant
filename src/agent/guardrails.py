@@ -226,9 +226,9 @@ def post_check_answer(
     )
 
 
-# รายการแท็กที่อาจถูกใช้เจาะหลุด Data Boundary (Breakout Tags)
+# รายการแท็กที่อาจถูกใช้เจาะหลุด Data Boundary (Breakout Tags & Chat Template Tokens)
 DANGEROUS_TAGS_PATTERN = re.compile(
-    r"<\s*(/?\s*(?:context_data|tool_response|tool_call|system|assistant|user|instruction)[^>]*)>",
+    r"<\s*(/?\s*(?:context_data|tool_response|tool_call|system|assistant|user|instruction)[^>]*)>|<\|(im_start|im_end)\|>",
     re.IGNORECASE,
 )
 
@@ -236,7 +236,7 @@ DANGEROUS_TAGS_PATTERN = re.compile(
 def sanitize_tool_payload(text: str) -> str:
     """ฟอกข้อความจาก Tool Payload ป้องกันการทำ XML/Tag Breakout จาก Indirect Prompt Injection.
 
-    แปลงแท็กอันตราย เช่น </context_data>, <system> ให้กลายเป็น [escaped_tag: ...]
+    แปลงแท็กอันตราย เช่น </context_data>, <system>, <|im_start|> ให้กลายเป็น [escaped_tag: ...]
     โดยไม่กระทบเครื่องหมายเปรียบเทียบทางคณิตศาสตร์ เช่น < 120,000 หรือ > 500,000.
 
     Args:
@@ -248,4 +248,8 @@ def sanitize_tool_payload(text: str) -> str:
     if not text:
         return ""
 
-    return DANGEROUS_TAGS_PATTERN.sub(r"[escaped_tag: \1]", str(text))
+    def _escape_match(match: re.Match) -> str:
+        tag = match.group(1) or match.group(2)
+        return f"[escaped_tag: {tag}]"
+
+    return DANGEROUS_TAGS_PATTERN.sub(_escape_match, str(text))

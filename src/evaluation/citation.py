@@ -7,9 +7,16 @@ def normalize_citation(citation: str) -> str:
 
 
 def extract_citations(text: str) -> list[str]:
-    pattern = r"\[(?:ม\.|มาตรา)\s*([^\]]+)\]"
-    matches = re.findall(pattern, text)
-    normalized = [normalize_citation(m) for m in matches]
+    # 1. ดึงรูปแบบที่มีวงเล็บก้ามปู เช่น [ม. 40(1)] หรือ [มาตรา 47]
+    bracket_pattern = r"\[(?:ม\.|มาตรา)\s*([^\]]+)\]"
+    bracket_matches = re.findall(bracket_pattern, text)
+
+    # 2. ดึงรูปแบบภาษาธรรมชาติ เช่น มาตรา 40(1), ม. 42 ทวิ, มาตรา 47(1)(ก)
+    text_pattern = r"(?:มาตรา|ม\.)\s*([0-9]+(?:\([0-9]+[ก-ฮa-zA-Z]*\))*(?:\s*ทวิ)?)"
+    text_matches = re.findall(text_pattern, text)
+
+    all_raw = bracket_matches + text_matches
+    normalized = [normalize_citation(m) for m in all_raw if normalize_citation(m)]
 
     return list(dict.fromkeys(normalized))
 

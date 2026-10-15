@@ -523,16 +523,17 @@ def compute_paired_comparison_with_v1(
         else 0.0
     )
 
-    # 3. Citation Precision & Recall
+    # 3. Citation Precision & Recall (คำนวณเฉพาะคำตอบเนื้อหาที่ไม่ได้ปฏิเสธ)
     v1_precs = [
         c["citation_precision"]
         for c in paired_v1_cases
         if c.get("citation_precision") is not None
+        and not c.get("refusal_correct", False)
     ]
     v2_precs = [
         c["citation_precision"]
         for c in paired_v2_cases
-        if c.get("citation_precision") is not None
+        if c.get("citation_precision") is not None and not c.get("refused", False)
     ]
 
     v1_recs = [

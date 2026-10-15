@@ -197,3 +197,18 @@ def test_agent_loop_with_guardrail_hallucinated_citation_rejected():
     assert result["finish_reason"] == "stop"
     assert result["guardrail"]["passed"] is False
     assert result["answer"] == CITATION_FAIL_REFUSAL_MESSAGE
+
+
+def test_post_check_natural_language_citation_without_brackets():
+    """คำตอบที่อ้างอิงมาตราเป็นภาษาธรรมชาติ (ไม่มีก้ามปู) ต้องผ่าน Post-check ได้เช่นกัน."""
+    answer = "เงินเดือนเป็นเงินได้พึงประเมินตามมาตรา 40(1) แห่งประมวลรัษฎากร"
+    session_chunks = [
+        {"article_no": "40(1)", "content": "เงินได้พึงประเมินตามมาตรา 40(1) เงินเดือน ค่าจ้าง"}
+    ]
+
+    res = post_check_answer(answer, session_chunks)
+
+    assert res.passed is True
+    assert res.action == "allow"
+    assert "40(1)" in res.citations
+    assert LEGAL_DISCLAIMER in res.text
