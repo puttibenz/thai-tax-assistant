@@ -505,10 +505,10 @@ PR คือจุดรีวิวและบันทึกประวั�
 
 #### สัปดาห์ที่ 12 — Guardrails + Agent Eval + Red-team
 **งาน**
-- [ ] บังคับ citation ก่อนตอบ, ปฏิเสธนอกขอบเขต, ใส่ disclaimer
-- [ ] ป้องกัน prompt injection จากเนื้อหาเอกสารที่ดึงมา (ปฏิบัติต่อข้อความที่ดึงมาเป็นข้อมูล ไม่ใช่คำสั่ง)
-- [ ] เขียนชุดทดสอบ adversarial 30+ ข้อ แล้วพยายามทำให้ระบบพังด้วยตัวเอง
-- [ ] ประเมิน agent บน test set และบันทึกเป็น "System v2" พร้อม tag `system-v2` และ Release
+- [x] บังคับ citation ก่อนตอบ, ปฏิเสธนอกขอบเขต, ใส่ disclaimer
+- [x] ป้องกัน prompt injection จากเนื้อหาเอกสารที่ดึงมา (ปฏิบัติต่อข้อความที่ดึงมาเป็นข้อมูล ไม่ใช่คำสั่ง)
+- [x] เขียนชุดทดสอบ adversarial 30+ ข้อ แล้วพยายามทำให้ระบบพังด้วยตัวเอง
+- [x] ประเมิน agent บน test set และบันทึกเป็น "System v2" พร้อม tag `system-v2` และ Release
 
 **Self-test:** guardrail ชั้นไหนควรอยู่ใน prompt, ใน code หรือใน eval?
 **Exit Criteria:** Refusal accuracy และ citation accuracy ถึงเป้า หรือมีรายงานชัดเจน
