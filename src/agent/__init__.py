@@ -12,6 +12,7 @@ from src.agent.guardrails import (
     is_true_refusal,
     post_check_answer,
     pre_check_query,
+    sanitize_tool_payload,
 )
 from src.agent.loop import AGENT_SYSTEM_PROMPT, AgentLoop, parse_tool_call
 from src.agent.tools import TaxTools, calculate_tax
@@ -30,4 +31,5 @@ __all__ = [
     "parse_tool_call",
     "post_check_answer",
     "pre_check_query",
+    "sanitize_tool_payload",
 ]

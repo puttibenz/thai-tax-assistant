@@ -224,3 +224,28 @@ def post_check_answer(
         text=final_text,
         citations=citations,
     )
+
+
+# รายการแท็กที่อาจถูกใช้เจาะหลุด Data Boundary (Breakout Tags)
+DANGEROUS_TAGS_PATTERN = re.compile(
+    r"<\s*(/?\s*(?:context_data|tool_response|tool_call|system|assistant|user|instruction)[^>]*)>",
+    re.IGNORECASE,
+)
+
+
+def sanitize_tool_payload(text: str) -> str:
+    """ฟอกข้อความจาก Tool Payload ป้องกันการทำ XML/Tag Breakout จาก Indirect Prompt Injection.
+
+    แปลงแท็กอันตราย เช่น </context_data>, <system> ให้กลายเป็น [escaped_tag: ...]
+    โดยไม่กระทบเครื่องหมายเปรียบเทียบทางคณิตศาสตร์ เช่น < 120,000 หรือ > 500,000.
+
+    Args:
+        text: ข้อความดิบจากเครื่องมือหรือเอกสาร
+
+    Returns:
+        ข้อความที่ปลอดภัยจากการทำ Breakout
+    """
+    if not text:
+        return ""
+
+    return DANGEROUS_TAGS_PATTERN.sub(r"[escaped_tag: \1]", str(text))

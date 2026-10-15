@@ -271,8 +271,11 @@ def extract_session_chunks(messages: list[dict[str, Any]]) -> list[dict[str, Any
     for m in messages:
         if m.get("role") == "tool":
             content = m.get("content", "")
+            # รองรับทั้งแบบดั้งเดิม และแบบมีแท็ก context_data / attributes
             match = re.search(
-                r"<tool_response>\s*(.*?)\s*</tool_response>", content, re.DOTALL
+                r"<tool_response(?:\s+[^>]*)?>\s*(?:<context_data(?:\s+[^>]*)?>)?\s*(.*?)\s*(?:</context_data>)?\s*</tool_response>",
+                content,
+                re.DOTALL,
             )
             raw = match.group(1).strip() if match else content.strip()
             with contextlib.suppress(Exception):
