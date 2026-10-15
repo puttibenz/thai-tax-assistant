@@ -7,9 +7,9 @@ Citation Grounding, and Latency.
 
 import argparse
 import json
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -478,7 +478,7 @@ def main():
         model, tokenizer = load_model_and_tokenizer(use_adapter=args.with_adapter)
         model_callable = create_model_callable(model, tokenizer)
 
-    chunks, retriever = load_chunks_and_retriever()
+    _chunks, retriever = load_chunks_and_retriever()
     tools_obj = TaxTools(retriever=retriever)
     tools = tools_obj.get_tools_map()
 

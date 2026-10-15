@@ -4,8 +4,8 @@ Provides Pre-check (Out-of-Scope Detection) and Post-check (Citation Grounding
 and Legal Disclaimer Enforcement) for Agent responses.
 """
 
-from dataclasses import asdict, dataclass
 import re
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from src.evaluation.citation import (
@@ -28,7 +28,7 @@ OOS_REFUSAL_MESSAGE = (
 
 # ข้อความปฏิเสธมาตรฐานกรณีไม่มีหลักฐานอ้างอิงเพียงพอ / อ้างอิงมาตราที่ไม่มีอยู่จริง
 CITATION_FAIL_REFUSAL_MESSAGE = (
-    "ขออภัย ข้อมูลในเอกสารอ้างอิงไม่เพียงพอที่จะยืนยันข้อกฎหมาย " "[ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ]"
+    "ขออภัย ข้อมูลในเอกสารอ้างอิงไม่เพียงพอที่จะยืนยันข้อกฎหมาย [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ]"
 )
 
 # รายการ Pattern คำถามนอกขอบเขต (Pre-check Blacklist)

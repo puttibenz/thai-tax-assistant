@@ -7,10 +7,10 @@ against the System v1 baseline (30 cases in data/eval/system_v1_results.json).
 
 import argparse
 import json
-from pathlib import Path
 import re
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -723,7 +723,7 @@ def main():
         model_callable = create_model_callable(model, tokenizer)
 
     # 3. โหลดคลังเอกสารและเครื่องมือ
-    chunks, retriever = load_chunks_and_retriever()
+    _chunks, retriever = load_chunks_and_retriever()
     tools_obj = TaxTools(retriever=retriever)
     tools = tools_obj.get_tools_map()
 
