@@ -67,7 +67,9 @@ def test_parse_tool_call_invalid_json():
 
 def test_agent_loop_direct_answer():
     mock_model = MagicMock(return_value="คำตอบโดยไม่ต้องเรียก Tool [ม. 40]")
-    loop = AgentLoop(model_callable=mock_model, max_iterations=3)
+    loop = AgentLoop(
+        model_callable=mock_model, max_iterations=3, enable_guardrails=False
+    )
 
     result = loop.run("ภาษีคืออะไร")
 
@@ -87,7 +89,12 @@ def test_agent_loop_tool_execution_and_stop():
     mock_model = MagicMock(side_effect=responses)
 
     tools = {"calculate_tax": calculate_tax}
-    loop = AgentLoop(model_callable=mock_model, tools=tools, max_iterations=4)
+    loop = AgentLoop(
+        model_callable=mock_model,
+        tools=tools,
+        max_iterations=4,
+        enable_guardrails=False,
+    )
 
     result = loop.run("เงินเดือนทั้งปี 300,000 เสียภาษีเท่าไร")
 
@@ -106,7 +113,12 @@ def test_agent_loop_handles_unknown_tool():
     ]
     mock_model = MagicMock(side_effect=responses)
 
-    loop = AgentLoop(model_callable=mock_model, tools={}, max_iterations=3)
+    loop = AgentLoop(
+        model_callable=mock_model,
+        tools={},
+        max_iterations=3,
+        enable_guardrails=False,
+    )
     result = loop.run("ทดสอบ tool ที่ไม่มี")
 
     assert result["finish_reason"] == "stop"
@@ -129,7 +141,12 @@ def test_agent_loop_max_iterations_forced_answer():
     mock_model = MagicMock(side_effect=responses)
 
     tools = {"mock_tool": lambda: "ผลลัพธ์"}
-    loop = AgentLoop(model_callable=mock_model, tools=tools, max_iterations=3)
+    loop = AgentLoop(
+        model_callable=mock_model,
+        tools=tools,
+        max_iterations=3,
+        enable_guardrails=False,
+    )
 
     result = loop.run("คำถามที่ทำให้ loop นาน")
 
