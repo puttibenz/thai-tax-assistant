@@ -203,6 +203,25 @@ def test_calculate_tax_case_c_with_multiple_deductions():
     assert res["final_tax_payable"] == 18600.0
 
 
+def test_calculate_tax_case_d_section_42_bis_pooling():
+    """Case D: เงินเดือน 80,000 (40(1)) + ค่านายหน้า 60,000 (40(2))
+    - เงินได้รวม 40(1)+(2) = 140,000
+    - หักค่าใช้จ่ายเหมา 50% = 70,000 บาท (ไม่เกิน 100,000 ตาม ม. 42 ทวิ [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ])
+    - เหลือเงินได้หลังหักค่าใช้จ่าย = 70,000 บาท
+    - หักลดหย่อนส่วนตัว = 60,000 บาท
+    - เงินได้สุทธิ = 10,000 บาท
+    - ภาษีวิธีที่ 1 = 0 บาท
+    - ภาษีวิธีที่ 2: 40(2)-(8) รวม 60,000 (< 120,000) -> 0 บาท
+    - ภาษีที่ต้องชำระ = 0 บาท
+    """
+    res = calculate_tax(income_40_1=80000.0, income_40_2=60000.0)
+    assert res["total_income"] == 140000.0
+    assert res["expense_deducted"] == 70000.0
+    assert res["total_deductions"] == 60000.0
+    assert res["net_taxable_income"] == 10000.0
+    assert res["final_tax_payable"] == 0.0
+
+
 def test_tax_tools_search_and_get():
     tools = TaxTools()
     # ตรวจสอบ get_tools_map

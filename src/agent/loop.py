@@ -71,7 +71,7 @@ AGENT_SYSTEM_PROMPT = """คุณคือผู้เชี่ยวชาญ�
 คุณมีเครื่องมือช่วยเหลือ (Tools) สำหรับค้นหาข้อกฎหมายและคำนวณภาษีอย่างแม่นยำ
 
 รายการเครื่องมือที่ใช้งานได้:
-1. `calculate_tax(income_40_1: float, other_income: float = 0.0, deductions: float = 60000.0)`: คำนวณภาษีเงินได้บุคคลธรรมดาแบบ deterministic
+1. `calculate_tax(income_40_1: float = 0.0, income_40_2: float = 0.0, other_income: float = 0.0, deductions: float = 60000.0)`: คำนวณภาษีเงินได้บุคคลธรรมดาแบบ deterministic (40(1) และ 40(2) รวมหักค่าใช้จ่ายเหมา 50% ไม่เกิน 100,000 บาท ตาม ม. 42 ทวิ [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ])
 2. `search_law(query: str, year: int = 2568)`: ค้นหาตัวบทกฎหมายและคำแนะนำสรรพากรที่เกี่ยวข้อง
 3. `get_article(article_no: str)`: ดึงตัวบทมาตราฉบับเต็มเมื่อทราบเลขมาตรา เช่น 'ม. 40(1)' หรือ 'ม. 47'
 4. `check_effective_date(article_no: str, year: int = 2568)`: ตรวจสอบสถานะและวันมีผลบังคับใช้ของกฎหมาย

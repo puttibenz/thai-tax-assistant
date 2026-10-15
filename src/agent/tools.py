@@ -6,6 +6,7 @@ from src.chunking.schema import Chunk
 
 def calculate_tax(
     income_40_1: float = 0.0,
+    income_40_2: float = 0.0,
     other_income: float = 0.0,
     income_other: float | None = None,
     deductions: float = 60000.0,
@@ -17,10 +18,10 @@ def calculate_tax(
     """คำนวณภาษีเงินได้บุคคลธรรมดาของไทย (ปีภาษี 2568) แบบ 100% Deterministic.
 
     ลำดับการคำนวณ:
-    1. หักค่าใช้จ่ายเงินได้ 40(1) 50% สูงสุด 100,000 บาท
+    1. หักค่าใช้จ่ายเงินได้ 40(1) และ 40(2) รวมกัน 50% สูงสุด 100,000 บาท ตาม ม. 42 ทวิ [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ]
     2. หักค่าลดหย่อน (ส่วนตัวขั้นต่ำ 60,000 + ประกันสังคม + กองทุน + อื่นๆ)
     3. คำนวณภาษีวิธีที่ 1: อัตราก้าวหน้า (Progressive Tax Rates)
-    4. คำนวณภาษีวิธีที่ 2: ภาษีขั้นต่ำ 0.5% จากเงินได้อื่น (ถ้าเงินได้อื่น >= 120,000 บาท)
+    4. คำนวณภาษีวิธีที่ 2: ภาษีขั้นต่ำ 0.5% จากเงินได้พึงประเมิน 40(2)-(8) (ถ้าเงินได้ประเภทดังกล่าว >= 120,000 บาท)
     5. สรุปภาษีที่ต้องชำระ (จำนวนที่มากกว่าระหว่างวิธีที่ 1 และ 2)
 
     หมายเหตุ: ตัวเลขอัตราภาษีและเกณฑ์ลดหย่อนอ้างอิงตามประมวลรัษฎากร [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ]
@@ -29,12 +30,17 @@ def calculate_tax(
     if income_other is not None and float(other_income) == 0.0:
         other_income = float(income_other)
 
-    # 1. รายได้รวม
-    total_income = float(income_40_1) + float(other_income)
+    inc_40_1 = float(income_40_1)
+    inc_40_2 = float(income_40_2)
+    inc_other = float(other_income)
 
-    # 2. หักค่าใช้จ่าย 40(1) 50% สูงสุด 100,000 บาท
-    expense_40_1 = min(float(income_40_1) * 0.5, 100000.0)
-    income_after_expense = float(income_40_1) - expense_40_1 + float(other_income)
+    # 1. รายได้รวม
+    earned_income = inc_40_1 + inc_40_2
+    total_income = earned_income + inc_other
+
+    # 2. หักค่าใช้จ่าย 40(1) และ 40(2) รวมกัน 50% สูงสุด 100,000 บาท ตาม ม. 42 ทวิ [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ]
+    expense_earned = min(earned_income * 0.5, 100000.0)
+    income_after_expense = (earned_income - expense_earned) + inc_other
 
     # 3. รวมค่าลดหย่อน (ผู้มีเงินได้ทุกคนได้ลดหย่อนส่วนตัวขั้นต่ำ 60,000 บาทตาม ม. 47(1)(ก))
     personal_deduction = max(float(deductions), 60000.0)
@@ -80,10 +86,11 @@ def calculate_tax(
             )
         remaining_income -= taxable_in_bracket
 
-    # 6. คำนวณภาษีวิธีที่ 2: ม. 48(2) สำหรับเงินได้อื่นที่ไม่ใช่ 40(1) >= 120,000
+    # 6. คำนวณภาษีวิธีที่ 2: ม. 48(2) สำหรับเงินได้พึงประเมิน 40(2)-(8) รวมกัน >= 120,000
+    income_non_40_1 = inc_40_2 + inc_other
     tax_method_2 = 0.0
-    if float(other_income) >= 120000.0:
-        calc_method_2 = float(other_income) * 0.005
+    if income_non_40_1 >= 120000.0:
+        calc_method_2 = income_non_40_1 * 0.005
         # ถ้าคำนวณได้ไม่เกิน 5,000 บาท ได้รับการยกเว้น
         if calc_method_2 > 5000.0:
             tax_method_2 = calc_method_2
@@ -92,8 +99,8 @@ def calculate_tax(
 
     summary_text = (
         f"ผลการคำนวณภาษีเงินได้บุคคลธรรมดา ปีภาษี 2568:\n"
-        f"- เงินได้พึงประเมินรวม: {total_income:,.2f} บาท\n"
-        f"- หักค่าใช้จ่าย 40(1): {expense_40_1:,.2f} บาท\n"
+        f"- เงินได้พึงประเมินรวม: {total_income:,.2f} บาท (40(1): {inc_40_1:,.2f}, 40(2): {inc_40_2:,.2f}, อื่นๆ: {inc_other:,.2f})\n"
+        f"- หักค่าใช้จ่าย 40(1)+(2) รวมกัน: {expense_earned:,.2f} บาท\n"
         f"- หักลดหย่อนรวม: {total_deductions:,.2f} บาท\n"
         f"- เงินได้สุทธิ: {net_taxable_income:,.2f} บาท\n"
         f"- ภาษีคำนวณตามอัตราก้าวหน้า: {tax_method_1:,.2f} บาท\n"
@@ -105,7 +112,7 @@ def calculate_tax(
     return {
         "tax_year": 2568,
         "total_income": total_income,
-        "expense_deducted": expense_40_1,
+        "expense_deducted": expense_earned,
         "total_deductions": total_deductions,
         "net_taxable_income": net_taxable_income,
         "tax_method_1_progressive": tax_method_1,
