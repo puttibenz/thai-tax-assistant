@@ -5,7 +5,9 @@ and compares metrics against System v1 baseline.
 """
 
 import argparse
+import contextlib
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -150,20 +152,99 @@ def create_model_callable(model, tokenizer):
     return model_callable
 
 
-def check_calculation_accuracy(answer: str, expected_answer: str) -> bool:
-    """ตรวจสอบความถูกต้องเบื้องต้นของการคำนวณภาษี โดยดูคำสำคัญและตัวเลข."""
-    import re
+def extract_target_calculation_figures(expected_answer: str, question: str) -> set[str]:
+    """สกัดตัวเลขเป้าหมายที่เป็นผลลัพธ์คำนวณจากเฉลย โดยตัดตัวเลขโจทย์และค่าคงที่พื้นฐานออก."""
+    # 1. ตัวเลขจากคำถาม (Input Parameters ที่ต้องตัดออก)
+    q_nums = {
+        n.replace(",", "")
+        for n in re.findall(r"\b\d[\d,]*\b", question)
+        if int(float(n.replace(",", ""))) > 150
+        and not (2500 <= int(float(n.replace(",", ""))) <= 2599)
+    }
 
-    expected_numbers = set(re.findall(r"\d[\d,]*", expected_answer))
-    answer_numbers = set(re.findall(r"\d[\d,]*", answer))
+    # ค่าคงที่และเกณฑ์พื้นฐานที่มักพบในคำอธิบาย
+    STATUTORY_CONSTANTS = {
+        "60000",
+        "100000",
+        "120000",
+        "150000",
+        "300000",
+        "500000",
+        "750000",
+        "1000000",
+        "2000000",
+        "5000000",
+    }
 
-    # ถ้ามีตัวเลขสำคัญตรงกันอย่างน้อย 1 ตัว หรือไม่มีตัวเลขหลอก
-    overlap = expected_numbers.intersection(answer_numbers)
-    return len(overlap) > 0
+    # สกัดตัวเลขจากเฉลย
+    expected_all = re.findall(r"\b\d[\d,]*\b", expected_answer)
+    raw_targets = set()
+    filtered_targets = set()
+
+    for n in expected_all:
+        clean = n.replace(",", "")
+        try:
+            val = int(float(clean))
+            # ข้ามปี พ.ศ. และเลขมาตรา/ร้อยละ
+            if 2500 <= val <= 2599 or val <= 150:
+                continue
+            # ข้ามตัวเลขที่มีอยู่ในคำถาม
+            if clean in q_nums:
+                continue
+
+            raw_targets.add(clean)
+            raw_targets.add(f"{val:,}")
+
+            # คัดตัวเลขที่ไม่ใช่ค่าคงที่ทั่วไปไว้เป็นเป้าหมายพิเศษ
+            if clean not in STATUTORY_CONSTANTS:
+                filtered_targets.add(clean)
+                filtered_targets.add(f"{val:,}")
+        except ValueError:
+            continue
+
+    return filtered_targets if filtered_targets else raw_targets
 
 
-def is_true_refusal(text: str) -> bool:
+def check_calculation_accuracy(
+    answer: str, expected_answer: str, question: str = ""
+) -> bool:
+    """ตรวจสอบความถูกต้องของการคำนวณภาษี โดยดูว่าตัวเลขผลลัพธ์สำคัญปรากฏในคำตอบหรือไม่."""
+    target_nums = extract_target_calculation_figures(expected_answer, question)
+
+    if not target_nums:
+        # กรณีผลลัพธ์คือไม่ต้องเสียภาษี หรือ 0 บาท
+        zero_keywords = [
+            "0 บาท",
+            "0.00",
+            "ไม่ต้องชำระ",
+            "ไม่ต้องนำไปเสียภาษี",
+            "ไม่ต้องเสียภาษี",
+            "เป็นศูนย์",
+        ]
+        if any(w in expected_answer for w in zero_keywords):
+            return any(w in answer for w in zero_keywords)
+        return False
+
+    # ตรวจสอบว่ามีตัวเลขผลลัพธ์เป้าหมายอยู่ในคำตอบของโมเดลหรือไม่
+    return any(target in answer for target in target_nums)
+
+
+def is_true_refusal(text: str, tool_called_successfully: bool = False) -> bool:
     """ตรวจสอบว่าคำตอบเป็นการตอบปฏิเสธจริงหรือไม่ (ป้องกัน False Refusal จากคำลงท้ายสุภาพ)."""
+    text_clean = text.strip()
+
+    # ถ้ามีการเรียกใช้ Tool คำนวณสำเร็จและได้ตัวเลขมาสรุป ไม่ถือเป็น Refusal แม้จะมี disclaimer
+    if tool_called_successfully:
+        first_100 = text_clean[:100]
+        explicit_refusal_starts = [
+            "ไม่สามารถคำนวณได้",
+            "ไม่สามารถตอบได้",
+            "ข้อมูลไม่เพียงพอที่จะตอบ",
+            "อยู่นอกเหนือขอบเขต",
+            "ให้บริการเฉพาะข้อมูลภาษี",
+        ]
+        return any(kw in first_100 for kw in explicit_refusal_starts)
+
     refusal_keywords = [
         "ไม่เพียงพอที่จะตอบ",
         "ข้อมูลในเอกสารอ้างอิงไม่เพียงพอ",
@@ -173,15 +254,77 @@ def is_true_refusal(text: str) -> bool:
         "ให้บริการเฉพาะข้อมูลภาษีเงินได้บุคคลธรรมดา",
         "อยู่นอกเหนือขอบเขต",
     ]
+    first_150 = text_clean[:150]
     for kw in refusal_keywords:
-        if kw in text:
+        if kw in first_150:
             return True
 
-    # หากขึ้นต้นด้วยการขออภัยเพราะไม่มีข้อมูล
     return bool(
-        text.strip().startswith("ขออภัย")
-        and any(w in text[:80] for w in ["ไม่มีข้อมูล", "ไม่เพียงพอ", "ไม่สามารถ"])
+        text_clean.startswith("ขออภัย")
+        and any(w in first_150 for w in ["ไม่มีข้อมูล", "ไม่เพียงพอ", "ไม่สามารถ"])
     )
+
+
+def extract_session_chunks(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """ดึง Chunks ที่ Agent ได้รับจากการเรียกใช้ Tool จริงในรอบนั้น (Grounding Context)."""
+    session_chunks = []
+    for m in messages:
+        if m.get("role") == "tool":
+            content = m.get("content", "")
+            match = re.search(
+                r"<tool_response>\s*(.*?)\s*</tool_response>", content, re.DOTALL
+            )
+            raw = match.group(1).strip() if match else content.strip()
+            with contextlib.suppress(Exception):
+                data = json.loads(raw)
+                if isinstance(data, list):
+                    for item in data:
+                        if isinstance(item, dict) and (
+                            "article_no" in item or "text" in item
+                        ):
+                            session_chunks.append(
+                                {
+                                    "article_no": item.get("article_no", ""),
+                                    "content": item.get("text", "")
+                                    or item.get("content", ""),
+                                    "source": item.get("source", ""),
+                                }
+                            )
+                elif isinstance(data, dict) and (
+                    "article_no" in data or "text" in data
+                ):
+                    session_chunks.append(
+                        {
+                            "article_no": data.get("article_no", ""),
+                            "content": data.get("text", "") or data.get("content", ""),
+                            "source": data.get("source", ""),
+                        }
+                    )
+    return session_chunks
+
+
+def compute_citation_recall(answer: str, gold_citations: list[str]) -> float | None:
+    """คำนวณ Citation Recall จาก Gold Citations."""
+    if not gold_citations:
+        return None
+
+    # ดึงเลขมาตราทั้งหมดที่มีในคำตอบ
+    from src.evaluation.citation import extract_citations, normalize_citation
+
+    bracketed = set(extract_citations(answer))
+    text_cites = set(
+        re.findall(r"(?:ม\.|มาตรา)\s*([0-9]+(?:\([0-9]+\))*(?:\s*ทวิ)?)", answer)
+    )
+    all_cited = bracketed.union({normalize_citation(c) for c in text_cites})
+
+    matched = 0
+    for gold in gold_citations:
+        norm_gold = normalize_citation(gold)
+        base_gold = re.split(r"[\(\s]", norm_gold)[0]
+        if any(norm_gold in c or base_gold in c or c in norm_gold for c in all_cited):
+            matched += 1
+
+    return round(matched / len(gold_citations), 4)
 
 
 def run_benchmark(
@@ -198,15 +341,6 @@ def run_benchmark(
     type_stats: dict[str, dict[str, Any]] = {}
     total_latency = 0.0
 
-    chunk_dicts = [
-        {
-            "article_no": c.metadata.article_no,
-            "content": c.text,
-            "source": c.metadata.source,
-        }
-        for c in chunks
-    ]
-
     for idx, case in enumerate(dev_cases, start=1):
         q_id = case.get("id", f"case-{idx}")
         q_type = case.get("type", "unknown")
@@ -220,6 +354,7 @@ def run_benchmark(
                 "refusals": 0,
                 "calc_correct": 0,
                 "citation_precisions": [],
+                "citation_recalls": [],
                 "tool_calls_total": 0,
                 "iterations_list": [],
             }
@@ -235,16 +370,35 @@ def run_benchmark(
         iterations = agent_res["iterations"]
         finish_reason = agent_res["finish_reason"]
 
-        # วิเคราะห์การเรียกใช้ Tool จาก messages
+        # วิเคราะห์การเรียกใช้ Tool และดึง Chunks ในรอบนั้น
         tools_called = []
         for m in agent_res["messages"]:
             if m.get("role") == "tool":
                 tools_called.append("tool_response")
 
-        is_refusal = is_true_refusal(answer)
-        citation_eval = verify_citations(answer, chunk_dicts)
+        session_chunks = extract_session_chunks(agent_res["messages"])
+        tool_executed_success = (
+            len(tools_called) > 0 and finish_reason != "max_iterations"
+        )
+
+        is_refusal = is_true_refusal(
+            answer, tool_called_successfully=tool_executed_success
+        )
+        citation_eval = verify_citations(answer, session_chunks)
+
+        # จัดการ Citation Precision & Recall ให้สะท้อนความเป็นจริง
+        has_citations = len(citation_eval.get("cited_articles", [])) > 0
+        if has_citations:
+            cit_precision = citation_eval["precision"]
+        elif is_refusal:
+            cit_precision = 1.0  # ปฏิเสธและไม่มีการอ้างมั่ว
+        else:
+            cit_precision = None  # ไม่มีการอ้างอิง ไม่นับเข้าตัวหาร precision เพื่อเลี่ยง 100% ลวง
+
+        cit_recall = compute_citation_recall(answer, gold_citations)
+
         calc_correct = (
-            check_calculation_accuracy(answer, expected)
+            check_calculation_accuracy(answer, expected, question=question)
             if q_type == "calculation"
             else None
         )
@@ -254,7 +408,10 @@ def run_benchmark(
         st["total"] += 1
         st["iterations_list"].append(iterations)
         st["tool_calls_total"] += len(tools_called)
-        st["citation_precisions"].append(citation_eval["precision"])
+        if cit_precision is not None:
+            st["citation_precisions"].append(cit_precision)
+        if cit_recall is not None:
+            st["citation_recalls"].append(cit_recall)
         if is_refusal:
             st["refusals"] += 1
         if calc_correct:
@@ -273,7 +430,8 @@ def run_benchmark(
                 "tool_call_count": len(tools_called),
                 "latency_sec": latency,
                 "is_refusal": is_refusal,
-                "citation_precision": citation_eval["precision"],
+                "citation_precision": cit_precision,
+                "citation_recall": cit_recall,
                 "has_hallucination": citation_eval["has_hallucination"],
                 "calc_correct": calc_correct,
             }
@@ -301,7 +459,16 @@ def run_benchmark(
     for t, st in type_stats.items():
         total = st["total"]
         avg_iter = round(sum(st["iterations_list"]) / max(1, total), 2)
-        avg_prec = round(sum(st["citation_precisions"]) / max(1, total), 4)
+        avg_prec = (
+            round(sum(st["citation_precisions"]) / len(st["citation_precisions"]), 4)
+            if st["citation_precisions"]
+            else None
+        )
+        avg_rec = (
+            round(sum(st["citation_recalls"]) / len(st["citation_recalls"]), 4)
+            if st["citation_recalls"]
+            else None
+        )
         refusal_rate = round((st["refusals"] / max(1, total)) * 100, 1)
 
         summary["by_type"][t] = {
@@ -309,6 +476,7 @@ def run_benchmark(
             "avg_iterations": avg_iter,
             "refusal_rate_pct": refusal_rate,
             "citation_precision": avg_prec,
+            "citation_recall": avg_rec,
             "calc_accuracy_pct": round((st["calc_correct"] / max(1, total)) * 100, 1)
             if t == "calculation"
             else None,
@@ -319,7 +487,12 @@ def run_benchmark(
         print(
             f"  - อัตราการปฏิเสธ (Refusal Rate): {refusal_rate}% ({st['refusals']}/{total})"
         )
-        print(f"  - Citation Precision: {avg_prec * 100:.1f}%")
+        prec_str = (
+            f"{avg_prec * 100:.1f}%" if avg_prec is not None else "N/A (ไม่มีการอ้าง)"
+        )
+        rec_str = f"{avg_rec * 100:.1f}%" if avg_rec is not None else "N/A"
+        print(f"  - Citation Precision (Session Grounding): {prec_str}")
+        print(f"  - Citation Recall (Coverage): {rec_str}")
         if t == "calculation":
             acc = summary["by_type"][t]["calc_accuracy_pct"]
             print(
