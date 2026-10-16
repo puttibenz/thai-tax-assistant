@@ -5,6 +5,7 @@ import logging
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 import anyio
 import httpx
@@ -24,6 +25,7 @@ from src.serving.schemas import (
     QueryRequest,
     QueryResponse,
 )
+from src.serving.tracing import ExecutionTracer
 
 logger = logging.getLogger(__name__)
 
@@ -244,6 +246,26 @@ async def readiness_check(
     return resp
 
 
+@app.get(
+    "/v1/articles/{article_no:path}",
+    tags=["Knowledge Base"],
+    summary="ดึงตัวบทมาตราฉบับเต็มตามเลขมาตรา",
+)
+async def get_article_by_number(article_no: str) -> dict[str, Any]:
+    """ดึงตัวบทมาตราฉบับเต็มเพื่อใช้ใน Citation Inspector."""
+    if _cached_tools is None:
+        initialize_agent_loop()
+    if _cached_tools is not None:
+        article = _cached_tools.get_article(article_no)
+        if "text" in article:
+            return article
+    return {
+        "article_no": article_no,
+        "text": f"ไม่พบข้อมูลตัวบทมาตรา {article_no} ในคลังข้อมูล [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ]",
+        "source": "ไม่ระบุ",
+    }
+
+
 @app.post(
     "/v1/query",
     response_model=QueryResponse,
@@ -260,17 +282,18 @@ async def handle_query(
     payload: QueryRequest,
     agent_loop: AgentLoop = Depends(get_agent_loop),  # noqa: B008
 ) -> QueryResponse:
-    """ประมวลผลคำถามผู้ใช้ผ่าน Pre-check Guardrail -> Agent Loop -> Post-check Guardrail.
+    """ประมวลผลคำถามผู้ใช้ผ่าน Pre-check Guardrail -> Agent Loop -> Post-check Guardrail พร้อม Tracing.
 
     - **query**: ข้อความคำถามเกี่ยวกับภาษีเงินได้บุคคลธรรมดา
     - **tax_year**: ปีภาษี (ค่าเริ่มต้น 2568)
     - **session_id**: รหัสเซสชัน (ถ้ามี)
     """
     start_time = time.perf_counter()
+    tracer = ExecutionTracer()
 
     try:
         # รัน Agent Loop ใน worker thread เพื่อไม่ให้บล็อก asyncio event loop
-        result = await anyio.to_thread.run_sync(agent_loop.run, payload.query)
+        result = await anyio.to_thread.run_sync(agent_loop.run, payload.query, tracer)
     except httpx.TimeoutException:
         raise
     except httpx.ConnectError:
@@ -283,6 +306,11 @@ async def handle_query(
         ) from e
 
     elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
+
+    # รวบรวมข้อมูล Trace และบันทึกลง runs/traces.jsonl
+    trace_info = result.get("trace") or tracer.build_trace(total_ms=elapsed_ms)
+    trace_info.latency_breakdown.total_ms = elapsed_ms
+    tracer.log_trace(trace_info)
 
     guardrail_info = result.get("guardrail", {})
     action = guardrail_info.get("action", "allow")
@@ -303,4 +331,5 @@ async def handle_query(
         guardrail_action=action,
         latency_ms=elapsed_ms,
         session_id=payload.session_id,
+        trace=trace_info,
     )

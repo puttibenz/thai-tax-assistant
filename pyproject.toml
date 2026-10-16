@@ -22,6 +22,7 @@ dependencies = [
     "rank-bm25>=0.2.2",
     "sentence-transformers>=6.1.0",
     "sentencepiece>=0.2.2",
+    "streamlit>=1.40.0",
     "tensorboard>=2.21.0",
     "torch",
     "trafilatura>=2.3.1",
@@ -60,6 +61,7 @@ torchvision = [
 # ล็อกให้ Pytest ค้นหาเฉพาะในโฟลเดอร์ tests เท่านั้น (ไม่ไปยุ่งกับ scripts/)
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/*" = ["E402"]

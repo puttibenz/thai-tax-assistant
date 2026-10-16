@@ -29,6 +29,67 @@ class QueryRequest(BaseModel):
     )
 
 
+class LatencyBreakdown(BaseModel):
+    """รายละเอียดสถิติเวลาที่ใช้ในแต่ละขั้นตอน (หน่วย: มิลลิวินาที)."""
+
+    guardrail_pre_ms: float = Field(
+        default=0.0, ge=0.0, description="เวลา Pre-check Guardrail (ms)"
+    )
+    llm_ms: float = Field(default=0.0, ge=0.0, description="เวลาเรียกโมเดล LLM รวม (ms)")
+    tool_ms: float = Field(default=0.0, ge=0.0, description="เวลารัน Tools รวม (ms)")
+    guardrail_post_ms: float = Field(
+        default=0.0,
+        ge=0.0,
+        description="เวลา Post-check Guardrail & Citation (ms)",
+    )
+    total_ms: float = Field(default=0.0, ge=0.0, description="เวลารวมทั้งหมด (ms)")
+
+
+class TokenUsage(BaseModel):
+    """สถิติการใช้งาน Token ในการประมวลผลคำขอ."""
+
+    prompt_tokens: int = Field(default=0, ge=0, description="จำนวน Input/Prompt tokens")
+    completion_tokens: int = Field(
+        default=0, ge=0, description="จำนวน Output/Completion tokens"
+    )
+    total_tokens: int = Field(default=0, ge=0, description="จำนวน tokens รวม")
+
+
+class ToolTrace(BaseModel):
+    """บันทึกข้อมูล Trace รายการเครื่องมือที่ Agent เรียกใช้."""
+
+    tool_name: str = Field(..., description="ชื่อเครื่องมือที่เรียกใช้")
+    arguments: dict[str, Any] = Field(
+        default_factory=dict, description="พารามิเตอร์ที่ส่งให้เครื่องมือ"
+    )
+    latency_ms: float = Field(
+        default=0.0, ge=0.0, description="เวลาที่เครื่องมือใช้ในการทำงาน (ms)"
+    )
+    status: str = Field(
+        default="success",
+        description="สถานะการทำงาน ('success' หรือ 'error')",
+    )
+
+
+class TraceInfo(BaseModel):
+    """ข้อมูล Tracing รวมของคำขอ (Observability & Diagnostics)."""
+
+    trace_id: str = Field(..., description="รหัสเฉพาะประจำ Trace (UUID)")
+    timestamp: str = Field(..., description="เวลาที่เริ่มประมวลผล (ISO 8601)")
+    latency_breakdown: LatencyBreakdown = Field(
+        default_factory=LatencyBreakdown,
+        description="สถิติเวลาในแต่ละขั้นตอน",
+    )
+    token_usage: TokenUsage = Field(
+        default_factory=TokenUsage,
+        description="การใช้ Token ในการประมวลผล",
+    )
+    tool_traces: list[ToolTrace] = Field(
+        default_factory=list,
+        description="รายการ Trace ของ Tools ที่ถูกเรียก",
+    )
+
+
 class QueryResponse(BaseModel):
     """ผลการตอบคำถามภาษีพร้อมการอ้างอิงและ Disclaimer."""
 
@@ -57,6 +118,10 @@ class QueryResponse(BaseModel):
     session_id: str | None = Field(
         default=None,
         description="รหัสประจำเซสชัน",
+    )
+    trace: TraceInfo | None = Field(
+        default=None,
+        description="ข้อมูล Tracing อย่างละเอียด (Latency breakdown, Tokens, Tool traces)",
     )
 
 
