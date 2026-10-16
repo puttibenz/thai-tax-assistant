@@ -1,4 +1,8 @@
+import sys
+from pathlib import Path
 from unittest.mock import MagicMock
+
+sys.path.append(str(Path(__file__).parent.parent))
 
 from src.agent.guardrails import (
     CITATION_FAIL_REFUSAL_MESSAGE,
@@ -211,4 +215,16 @@ def test_post_check_natural_language_citation_without_brackets():
     assert res.passed is True
     assert res.action == "allow"
     assert "40(1)" in res.citations
+    assert LEGAL_DISCLAIMER in res.text
+
+
+def test_post_check_calculation_tool_grounded_without_citations():
+    """ถ้าเรียก Tool คำนวณภาษีสำเร็จและตอบยอดภาษี แม้ไม่ได้ใส่มาตรากำกับ ต้องไม่ถูกตีเป็น Refusal."""
+    answer = "จากการคำนวณ ยอดภาษีที่ต้องชำระสำหรับปีภาษี 2568 คือ 7,500 บาท"
+    session_chunks = []
+    res = post_check_answer(answer, session_chunks, was_tool_called=True)
+
+    assert res.passed is True
+    assert res.action == "allow"
+    assert res.reason == "tool_calculation_grounded"
     assert LEGAL_DISCLAIMER in res.text

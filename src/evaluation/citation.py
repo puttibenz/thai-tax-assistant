@@ -2,17 +2,25 @@ import re
 
 
 def normalize_citation(citation: str) -> str:
-    cleaned = re.sub(r"^(?:ม\.|มาตรา)\s*", "", citation.strip())
+    """ทำความสะอาดและจัดรูปแบบมาตราอ้างอิงให้เป็นมาตรฐานเดียวกัน."""
+    cleaned = re.sub(r"^(?:(?:ประมวลรัษฎากร\s*)?(?:ม\.|มาตรา))\s*", "", citation.strip())
     return re.sub(r"\s+", "", cleaned)
 
 
 def extract_citations(text: str) -> list[str]:
+    """ดึงเลขมาตราที่อ้างอิงทั้งหมดในข้อความ ทั้งแบบวงเล็บก้ามปูและภาษาธรรมชาติ."""
+    if not text:
+        return []
+
     # 1. ดึงรูปแบบที่มีวงเล็บก้ามปู เช่น [ม. 40(1)] หรือ [มาตรา 47]
-    bracket_pattern = r"\[(?:ม\.|มาตรา)\s*([^\]]+)\]"
+    bracket_pattern = r"\[(?:(?:ประมวลรัษฎากร\s*)?(?:ม\.|มาตรา)\s*)?([^\]]+)\]"
     bracket_matches = re.findall(bracket_pattern, text)
 
-    # 2. ดึงรูปแบบภาษาธรรมชาติ เช่น มาตรา 40(1), ม. 42 ทวิ, มาตรา 47(1)(ก)
-    text_pattern = r"(?:มาตรา|ม\.)\s*([0-9]+(?:\([0-9]+[ก-ฮa-zA-Z]*\))*(?:\s*ทวิ)?)"
+    # 2. ดึงรูปแบบภาษาธรรมชาติ เช่น:
+    # - มาตรา 40(1), ม. 42 ทวิ, มาตรา 47 (1) (ก), ตามประมวลรัษฎากร มาตรา 42 ทวิ (1)
+    sub_pattern = r"(?:\s*\(\s*[0-9ก-ฮa-zA-Z]+\s*\))"
+    term_pattern = r"(?:\s*(?:ทวิ|ตรี|จัตวา|เบญจ|ฉอ|สัปต|อัฏฐ|นว|ทศ))"
+    text_pattern = rf"(?:ประมวลรัษฎากร\s*)?(?:มาตรา|ม\.)\s*([0-9]+(?:{term_pattern})?(?:{sub_pattern})*(?:{term_pattern})?)"
     text_matches = re.findall(text_pattern, text)
 
     all_raw = bracket_matches + text_matches
@@ -22,14 +30,21 @@ def extract_citations(text: str) -> list[str]:
 
 
 def is_citation_supported(citation: str, chunks: list[dict]) -> bool:
+    """ตรวจสอบว่ามาตราที่อ้างอิงได้รับการสนับสนุนจาก chunks ที่ดึงมาหรือไม่."""
     base_article = re.split(r"[\(\s]", citation)[0]
 
     for chunk in chunks:
-        chunk_art = normalize_citation(str(chunk.get("article_no") or ""))
+        chunk_art_raw = str(chunk.get("article_no") or "")
+        chunk_art = normalize_citation(chunk_art_raw)
+        base_chunk_art = re.split(r"[\(\s]", chunk_art)[0] if chunk_art else ""
         content = chunk.get("content") or ""
 
-        # 1. ตรงกับ metadata article_no (ทั้งแบบเต็มหรือมาตราหลักตรงกัน)
-        if chunk_art and (citation == chunk_art or base_article == chunk_art):
+        # 1. ตรงกับ metadata article_no (ทั้งแบบเต็ม หรือมาตราหลักตรงกันทั้งสองฝั่ง)
+        if chunk_art and (
+            citation == chunk_art
+            or base_article == chunk_art
+            or (base_chunk_art and base_article == base_chunk_art)
+        ):
             return True
         # 2. ปรากฏในเนื้อหา chunk (เช่น มีคำว่า 'มาตรา 40' หรือ 'ม. 40' ในข้อความ)
         pattern = rf"(?:มาตรา|ม\.)\s*{re.escape(base_article)}(?!\d)"
