@@ -11,6 +11,28 @@ from src.agent.guardrails import (
 )
 
 
+def repair_json_string(raw: str) -> str:
+    """ซ่อมแซม JSON string ที่มีข้อผิดพลาดทางไวยากรณ์เล็กน้อยที่พบบ่อยใน SLM."""
+    cleaned = raw.strip()
+
+    # 1. แทนที่ single quotes ด้วย double quotes สำหรับ keys และ strings แบบพื้นฐาน
+    if cleaned.startswith("{") and "'" in cleaned and '"' not in cleaned:
+        cleaned = cleaned.replace("'", '"')
+
+    # 2. แก้ไขกรณี missing closing quote หลังชื่อ key ก่อน colon:
+    # เช่น "income_40_1: 840000 -> "income_40_1": 840000
+    cleaned = re.sub(r'"([a-zA-Z0-9_]+)\s*:', r'"\1":', cleaned)
+
+    # 3. แก้ไขกรณี unquoted keys:
+    # เช่น { income_40_1: 840000 หรือ , other_income: 0 -> { "income_40_1": 840000
+    cleaned = re.sub(r"([{\s,])([a-zA-Z_][a-zA-Z0-9_]*)\s*:", r'\1"\2":', cleaned)
+
+    # 4. ลบ trailing comma ก่อนปิดปีกกาหรือวงเล็บเหลี่ยม: e.g. {"a": 1, } -> {"a": 1}
+    cleaned = re.sub(r",\s*([}\]])", r"\1", cleaned)
+
+    return cleaned
+
+
 def parse_tool_call(text: str) -> dict[str, Any] | None:
     """แกะข้อความเพื่อหาและแปลง <tool_call> JSON หรือ raw tool call JSON เป็น Python dictionary.
 
@@ -49,44 +71,64 @@ def parse_tool_call(text: str) -> dict[str, Any] | None:
 
     try:
         parsed = json.loads(raw_content)
-        if isinstance(parsed, dict) and "name" in parsed:
-            arguments = parsed.get("arguments", {})
-            if isinstance(arguments, str):
-                try:
-                    arguments = json.loads(arguments)
-                except Exception:  # noqa: BLE001
-                    arguments = {"raw": arguments}
+    except json.JSONDecodeError:
+        try:
+            repaired = repair_json_string(raw_content)
+            parsed = json.loads(repaired)
+        except json.JSONDecodeError as e:
             return {
-                "name": parsed["name"],
-                "arguments": arguments if isinstance(arguments, dict) else {},
+                "name": "__error__",
+                "arguments": {"error": f"JSONDecodeError: {e}", "raw": raw_content},
             }
+
+    if isinstance(parsed, dict) and "name" in parsed:
+        arguments = parsed.get("arguments", {})
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except Exception:  # noqa: BLE001
+                arguments = {"raw": arguments}
         return {
-            "name": "__error__",
-            "arguments": {
-                "error": "Format must be an object with 'name' and 'arguments'",
-                "raw": raw_content,
-            },
+            "name": parsed["name"],
+            "arguments": arguments if isinstance(arguments, dict) else {},
         }
-    except json.JSONDecodeError as e:
-        return {
-            "name": "__error__",
-            "arguments": {"error": f"JSONDecodeError: {e}", "raw": raw_content},
-        }
+    return {
+        "name": "__error__",
+        "arguments": {
+            "error": "Format must be an object with 'name' and 'arguments'",
+            "raw": raw_content,
+        },
+    }
 
 
 AGENT_SYSTEM_PROMPT = """คุณคือผู้เชี่ยวชาญให้คำแนะนำภาษีเงินได้บุคคลธรรมดาของไทย ประจำปีภาษี 2568 (ThaiTax Agent)
 คุณมีเครื่องมือช่วยเหลือ (Tools) สำหรับค้นหาข้อกฎหมายและคำนวณภาษีอย่างแม่นยำ
 
 รายการเครื่องมือที่ใช้งานได้:
-1. `calculate_tax(income_40_1: float = 0.0, income_40_2: float = 0.0, other_income: float = 0.0, deductions: float = 60000.0)`: คำนวณภาษีเงินได้บุคคลธรรมดาแบบ deterministic (40(1) และ 40(2) รวมหักค่าใช้จ่ายเหมา 50% ไม่เกิน 100,000 บาท ตาม ม. 42 ทวิ [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ])
+1. `calculate_tax(income_40_1: float = 0.0, income_40_2: float = 0.0, other_income: float = 0.0, deductions: float = 60000.0, other_deductions: float = 0.0)`:
+   - คำนวณภาษีเงินได้บุคคลธรรมดาแบบ deterministic (40(1) และ 40(2) รวมหักค่าใช้จ่ายเหมา 50% ไม่เกิน 100,000 บาท ตาม ม. 42 ทวิ [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ])
+   - `income_40_1`: เงินเดือน ค่าจ้าง โบนัส
+   - `other_income`: เงินได้พึงประเมินประเภทอื่น (เช่น 40(8) หรือรายได้ฟรีแลนซ์)
+   - `deductions`: ยอดรวมค่าลดหย่อนทั้งหมด (ค่าลดหย่อนส่วนตัว 60,000 + ลดหย่อนคู่สมรส 60,000 + เบี้ยประกันชีวิต + กองทุน SSF/RMF + Easy E-Receipt เป็นต้น) หากผู้ใช้ระบุค่าลดหย่อนรายการใด ให้คำนวณรวมส่งใน deductions
 2. `search_law(query: str, year: int = 2568)`: ค้นหาตัวบทกฎหมายและคำแนะนำสรรพากรที่เกี่ยวข้อง
 3. `get_article(article_no: str)`: ดึงตัวบทมาตราฉบับเต็มเมื่อทราบเลขมาตรา เช่น 'ม. 40(1)' หรือ 'ม. 47'
 4. `check_effective_date(article_no: str, year: int = 2568)`: ตรวจสอบสถานะและวันมีผลบังคับใช้ของกฎหมาย
 
 วิธีเรียกใช้เครื่องมือ:
 หากต้องการเรียกใช้เครื่องมือ ให้ตอบกลับด้วยรูปแบบ JSON นี้เท่านั้น (ห้ามพิมพ์ข้อความเกริ่นนำหรือคำอธิบายใดๆ ทั้งสิ้น):
+ตัวอย่างที่ 1 (เงินเดือนทั่วไป):
 <tool_call>
-{"name": "calculate_tax", "arguments": {"income_40_1": 500000, "other_income": 0}}
+{"name": "calculate_tax", "arguments": {"income_40_1": 500000, "other_income": 0, "deductions": 60000}}
+</tool_call>
+
+ตัวอย่างที่ 2 (มีเงินเดือนและค่าลดหย่อนหลายรายการ เช่น ลดหย่อนส่วนตัว 60,000 + คู่สมรส 60,000 + ประกันชีวิต 60,000 + SSF 80,000 = รวม 260,000):
+<tool_call>
+{"name": "calculate_tax", "arguments": {"income_40_1": 840000, "other_income": 0, "deductions": 260000}}
+</tool_call>
+
+ตัวอย่างที่ 3 (ดึงตัวบทมาตรา):
+<tool_call>
+{"name": "get_article", "arguments": {"article_no": "ม. 42(11)"}}
 </tool_call>
 
 กฎเหล็ก:

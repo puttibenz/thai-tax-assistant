@@ -60,6 +60,34 @@ def test_parse_tool_call_invalid_json():
     assert "JSONDecodeError" in res["arguments"]["error"]
 
 
+def test_parse_tool_call_repaired_missing_quote():
+    # ทดสอบกรณี SLM ลืมปิด quote หลังชื่อตัวแปร เช่น "income_40_1: 840000
+    text = '<tool_call>{"name": "calculate_tax", "arguments": {"income_40_1: 840000, "other_income": 260000}}</tool_call>'
+    res = parse_tool_call(text)
+    assert res is not None
+    assert res["name"] == "calculate_tax"
+    assert res["arguments"]["income_40_1"] == 840000
+    assert res["arguments"]["other_income"] == 260000
+
+
+def test_parse_tool_call_repaired_trailing_comma():
+    # ทดสอบกรณี SLM ใส่ trailing comma ก่อนปิดปีกกา
+    text = '<tool_call>{"name": "calculate_tax", "arguments": {"income_40_1": 840000,}}</tool_call>'
+    res = parse_tool_call(text)
+    assert res is not None
+    assert res["name"] == "calculate_tax"
+    assert res["arguments"]["income_40_1"] == 840000
+
+
+def test_parse_tool_call_repaired_single_quotes():
+    # ทดสอบกรณี SLM ใช้ single quotes
+    text = "<tool_call>{'name': 'get_article', 'arguments': {'article_no': 'ม. 42'}}</tool_call>"
+    res = parse_tool_call(text)
+    assert res is not None
+    assert res["name"] == "get_article"
+    assert res["arguments"]["article_no"] == "ม. 42"
+
+
 # =====================================================================
 # 2. Tests for AgentLoop
 # =====================================================================
