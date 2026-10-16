@@ -27,6 +27,11 @@ models/
 *.bin
 *.onnx
 *.safetensors
+*.gguf
+llama.cpp/
+Modelfile*
+!configs/Modelfile
+convert_hf_to_gguf.py
 
 # DVC (Data Version Control)
 .dvc/cache/
