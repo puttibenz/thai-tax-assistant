@@ -42,9 +42,7 @@ def main():
             seen_questions.add(q_norm)
             unique_cases.append(c)
 
-    print(
-        f"📊 ข้อมูลทั้งหมดหลังตัดข้อซ้ำ: {len(unique_cases)} ข้อ (จากเดิม" f" {len(all_raw)} ข้อ)"
-    )
+    print(f"📊 ข้อมูลทั้งหมดหลังตัดข้อซ้ำ: {len(unique_cases)} ข้อ (จากเดิม {len(all_raw)} ข้อ)")
 
     # 4. จัดกลุ่มตามประเภทคำถาม (Stratified)
     by_type = defaultdict(list)

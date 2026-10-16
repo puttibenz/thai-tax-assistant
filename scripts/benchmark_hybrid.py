@@ -113,7 +113,7 @@ def main():
     print(
         f"| {'System Configuration':<32} | {'Recall@3':<10} | {'Recall@5':<10} | {'MRR':<8} | {'Latency (ms)':<12} |"
     )
-    print(f"|{'-'*34}|{'-'*12}|{'-'*12}|{'-'*10}|{'-'*14}|")
+    print(f"|{'-' * 34}|{'-' * 12}|{'-' * 12}|{'-' * 10}|{'-' * 14}|")
     for r in results:
         print(
             f"| {r['name']:<32} | {r['recall_at_3']:>8.1f}% | {r['recall_at_5']:>8.1f}% | {r['mrr']:>8.3f} | {r['avg_latency_ms']:>12.2f} |"
