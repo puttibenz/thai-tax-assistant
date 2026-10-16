@@ -1,7 +1,10 @@
+import logging
 from pathlib import Path
 from typing import Any
 
 from src.chunking.schema import Chunk
+
+logger = logging.getLogger(__name__)
 
 
 def calculate_tax(
@@ -173,18 +176,32 @@ class TaxTools:
         """ค้นหาตัวบทกฎหมายและคำแนะนำที่เกี่ยวข้องกับข้อความคำถาม."""
         if self.retriever is not None:
             try:
-                results = self.retriever.retrieve(query, top_k=top_k)
-                return [
-                    {
-                        "article_no": r.get("article_no", ""),
-                        "text": r.get("text", "")[:400],
-                        "source": r.get("source", ""),
-                        "tax_year": r.get("tax_year", year),
-                    }
-                    for r in results
-                ]
-            except Exception:  # noqa: BLE001, S110
-                pass
+                results = None
+                if hasattr(self.retriever, "search"):
+                    results = self.retriever.search(query, limit=top_k)
+                elif hasattr(self.retriever, "retrieve"):
+                    results = self.retriever.retrieve(query, top_k=top_k)
+
+                if results:
+                    formatted_results = []
+                    for r in results:
+                        meta = r.get("metadata", {}) if isinstance(r, dict) else {}
+                        article_no = r.get("article_no") or meta.get("article_no") or ""
+                        source = r.get("source") or meta.get("source") or ""
+                        tax_year = r.get("tax_year") or meta.get("tax_year") or year
+                        formatted_results.append(
+                            {
+                                "article_no": str(article_no),
+                                "text": r.get("text", "")[:400],
+                                "source": str(source),
+                                "tax_year": tax_year,
+                            }
+                        )
+                    return formatted_results
+            except Exception as e:  # noqa: BLE001
+                logger.warning(
+                    "Retriever search failed, falling back to keyword lookup: %s", e
+                )
 
         # Fallback keyword lookup บน memory chunks
         matches = []

@@ -275,3 +275,28 @@ def test_tax_tools_search_and_get():
     assert "search_law" in tool_map
     assert "get_article" in tool_map
     assert "check_effective_date" in tool_map
+
+
+def test_tax_tools_search_law_with_bm25_retriever():
+    mock_retriever = MagicMock()
+    mock_retriever.search.return_value = [
+        {
+            "chunk_id": "c1",
+            "score": 10.5,
+            "text": "มาตรา 42 (11) รางวัลสลากกินแบ่งรัฐบาล ได้รับยกเว้นไม่ต้องรวมคำนวณ",
+            "metadata": {
+                "article_no": "42",
+                "source": "ประมวลรัษฎากร",
+                "tax_year": 2568,
+            },
+        }
+    ]
+
+    tools = TaxTools(retriever=mock_retriever)
+    results = tools.search_law("สลากกินแบ่ง", top_k=2)
+
+    mock_retriever.search.assert_called_once_with("สลากกินแบ่ง", limit=2)
+    assert len(results) == 1
+    assert results[0]["article_no"] == "42"
+    assert results[0]["source"] == "ประมวลรัษฎากร"
+    assert "สลากกินแบ่ง" in results[0]["text"]
