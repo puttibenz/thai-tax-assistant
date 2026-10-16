@@ -1,0 +1,53 @@
+# Git & CI/CD
+.git/
+.gitignore
+.gitattributes
+.github/
+
+# Environment Variables & Secrets (ห้ามหลุดเข้า Image เด็ดขาด)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Model Weights & Large Binaries (หลีกเลี่ยงการก๊อปปี้ไฟล์โมเดลหลาย GB เข้า build context)
+models/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.onnx
+llama.cpp/
+convert_hf_to_gguf.py
+Modelfile*
+
+# Virtual Environment & Python Caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Raw Data & Cache Directories
+data/raw/
+data/processed/tables/
+data/processed/qdrant/
+data/qdrant/
+.dvc/
+
+# Documentation, Notebooks & Experiments
+docs/
+notebooks/
+runs/
+mlruns/
+wandb/
+
+# Docker Files
+Dockerfile*
+docker-compose*.yml
+.dockerignore
