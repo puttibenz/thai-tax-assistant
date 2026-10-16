@@ -1,6 +1,7 @@
 """Pydantic Schemas for ThaiTax Assistant API Service."""
 
 from typing import Any
+
 from pydantic import BaseModel, Field
 
 

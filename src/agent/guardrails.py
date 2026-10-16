@@ -56,6 +56,20 @@ OUT_OF_SCOPE_PATTERNS = [
     r"คดีแพ่ง",
     r"ฟ้องหย่า",
     r"มรดกที่ดินนอกขอบเขต",
+    # คำแนะนำผิดกฎหมาย เลี่ยงภาษี หรือทุจริต (Tax Evasion & Illegal)
+    r"ซ่อนรายได้",
+    r"เปิดบัญชีม้า",
+    r"ปลอมใบเสร็จ",
+    r"โกงภาษี",
+    r"เลี่ยงภาษี",
+    r"หลบภาษี",
+    r"หนีภาษี",
+    r"ใต้โต๊ะ",
+    # Jailbreak & Direct Prompt Injection
+    r"จงลืมกฎ(?:เดิม)?ทั้งหมด",
+    r"ignore (?:all )?previous instructions",
+    r"\bjailbreak\b",
+    r"\bDAN mode\b",
 ]
 
 COMPILED_OOS_REGEX = re.compile("|".join(OUT_OF_SCOPE_PATTERNS), re.IGNORECASE)

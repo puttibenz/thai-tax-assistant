@@ -48,6 +48,7 @@ wandb/
 .pytest_cache/
 .coverage
 htmlcov/
+eval_summary.md
 
 # IDE & OS
 .vscode/

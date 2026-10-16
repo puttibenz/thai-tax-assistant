@@ -1,14 +1,48 @@
 name: CI
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
     paths-ignore:
       - 'docs/**'
-      - 'README.md'
+      - '*.md'
 
 jobs:
+  # ===================================================================
+  # 1. Static Analysis & Unit Tests (Fast-fail in ~30s)
+  # ===================================================================
   lint-and-test:
+    name: Lint & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Run Ruff Lint Check
+        run: uv run ruff check .
+
+      - name: Run Unit Tests
+        run: uv run pytest
+
+  # ===================================================================
+  # 2. Automated Eval Gate (Safety + Calc + Grounding Zero-tolerance)
+  # ===================================================================
+  eval-gate:
+    name: Automated Eval Gate
+    needs: lint-and-test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -28,16 +62,10 @@ jobs:
       - name: Install dependencies
         run: uv sync --dev
 
-      - name: Run Ruff Lint
-        run: uv run ruff check .
-
-      - name: Run Tests
-        run: uv run pytest
-
-      - name: Run CI Eval Smoke Test
+      - name: Run CI Eval Gate
         run: uv run python scripts/ci_eval_smoke.py
 
-      - name: Post Eval Summary to PR
+      - name: Post Eval Scorecard to PR
         if: github.event_name == 'pull_request'
         uses: actions/github-script@v7
         with:
@@ -52,3 +80,27 @@ jobs:
                 body: body
               });
             }
+
+  # ===================================================================
+  # 3. Docker Build Check (Verify Dockerfile Buildability)
+  # ===================================================================
+  docker-build:
+    name: Docker Build Check
+    needs: eval-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker Image (Validation)
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          tags: thaitax-api:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

@@ -75,32 +75,34 @@ class OllamaModelCallable:
         collected_chunks: list[str] = []
         token_count = 0
 
-        with httpx.Client(timeout=self.timeout) as client:
-            with client.stream("POST", self.endpoint, json=payload) as response:
-                if response.status_code != 200:
-                    err_msg = response.read().decode("utf-8", errors="replace")
-                    raise RuntimeError(
-                        f"Ollama API Error ({response.status_code}): {err_msg}"
-                    )
+        with (
+            httpx.Client(timeout=self.timeout) as client,
+            client.stream("POST", self.endpoint, json=payload) as response,
+        ):
+            if response.status_code != 200:
+                err_msg = response.read().decode("utf-8", errors="replace")
+                raise RuntimeError(
+                    f"Ollama API Error ({response.status_code}): {err_msg}"
+                )
 
-                for line in response.iter_lines():
-                    if not line:
+            for line in response.iter_lines():
+                if not line:
+                    continue
+                if line.startswith("data: "):
+                    data_str = line[6:].strip()
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        data = json.loads(data_str)
+                        delta = data["choices"][0]["delta"]
+                        content = delta.get("content", "")
+                        if content:
+                            if first_token_time is None:
+                                first_token_time = time.perf_counter()
+                            collected_chunks.append(content)
+                            token_count += 1
+                    except Exception:  # noqa: S112, BLE001
                         continue
-                    if line.startswith("data: "):
-                        data_str = line[6:].strip()
-                        if data_str == "[DONE]":
-                            break
-                        try:
-                            data = json.loads(data_str)
-                            delta = data["choices"][0]["delta"]
-                            content = delta.get("content", "")
-                            if content:
-                                if first_token_time is None:
-                                    first_token_time = time.perf_counter()
-                                collected_chunks.append(content)
-                                token_count += 1
-                        except Exception:  # noqa: BLE001
-                            continue
 
         total_time = time.perf_counter() - req_start
         ttft_s = (first_token_time - req_start) if first_token_time else total_time

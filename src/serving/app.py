@@ -6,10 +6,10 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-import httpx
 
 from src.agent.loop import AgentLoop
 from src.agent.tools import TaxTools
@@ -63,7 +63,7 @@ def initialize_agent_loop(
                 if line_str:
                     try:
                         chunks.append(Chunk.model_validate_json(line_str))
-                    except Exception as e:
+                    except Exception as e:  # noqa: BLE001
                         logger.warning("Failed to parse chunk line: %s", e)
 
     retriever = BM25Retriever()
@@ -97,7 +97,7 @@ async def lifespan(app: FastAPI):
     try:
         initialize_agent_loop()
         logger.info("Knowledge base and Agent loop successfully initialized.")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("Error during startup initialization: %s", e)
     yield
     logger.info("Shutting down ThaiTax Assistant service.")
@@ -203,7 +203,7 @@ async def health_check() -> HealthCheckResponse:
     return HealthCheckResponse(
         status="healthy",
         version=settings.version,
-        timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        timestamp=datetime.datetime.now(datetime.UTC).isoformat(),
         checks={"app": "ok"},
     )
 
@@ -215,7 +215,7 @@ async def health_check() -> HealthCheckResponse:
     summary="Readiness Probe",
 )
 async def readiness_check(
-    client: OllamaClient = Depends(get_ollama_client),
+    client: OllamaClient = Depends(get_ollama_client),  # noqa: B008
 ) -> HealthCheckResponse:
     """Readiness Probe: ตรวจสอบความพร้อมของ Ollama Daemon และ Retriever."""
     ollama_health = await client.check_health()
@@ -227,7 +227,7 @@ async def readiness_check(
     resp = HealthCheckResponse(
         status=overall_status,
         version=settings.version,
-        timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        timestamp=datetime.datetime.now(datetime.UTC).isoformat(),
         checks={
             "ollama": ollama_health,
             "retriever": "ready" if retriever_ready else "not_initialized",
@@ -257,7 +257,7 @@ async def readiness_check(
 )
 async def handle_query(
     payload: QueryRequest,
-    agent_loop: AgentLoop = Depends(get_agent_loop),
+    agent_loop: AgentLoop = Depends(get_agent_loop),  # noqa: B008
 ) -> QueryResponse:
     """ประมวลผลคำถามผู้ใช้ผ่าน Pre-check Guardrail -> Agent Loop -> Post-check Guardrail.
 

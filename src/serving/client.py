@@ -2,6 +2,7 @@
 
 import logging
 from typing import Any
+
 import httpx
 
 from src.serving.config import settings
@@ -121,5 +122,5 @@ class OllamaClient:
             return {"status": "down", "error": "Cannot connect to Ollama daemon"}
         except httpx.TimeoutException:
             return {"status": "timeout", "error": "Ollama health check timed out"}
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             return {"status": "error", "error": str(e)}

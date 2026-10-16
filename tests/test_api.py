@@ -4,20 +4,18 @@ import sys
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
+from fastapi.testclient import TestClient
+
+from src.agent.guardrails import LEGAL_DISCLAIMER
+from src.agent.loop import AgentLoop
+from src.serving.app import app, get_agent_loop, get_ollama_client
+from src.serving.client import OllamaClient
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT_DIR))
-
-# ตรวจสอบว่ามี fastapi ก่อน import (เพื่อให้แสดงข้อความเตือนชัดเจนถ้ายังไม่ได้ลง)
-fastapi = pytest.importorskip("fastapi", reason="fastapi not installed yet")
-from fastapi.testclient import TestClient  # noqa: E402
-import httpx  # noqa: E402
-
-from src.agent.guardrails import LEGAL_DISCLAIMER  # noqa: E402
-from src.agent.loop import AgentLoop  # noqa: E402
-from src.serving.app import app, get_agent_loop, get_ollama_client  # noqa: E402
-from src.serving.client import OllamaClient  # noqa: E402
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 
 @pytest.fixture
