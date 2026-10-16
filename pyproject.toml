@@ -42,12 +42,19 @@ name = "pytorch-cu124"
 url = "https://download.pytorch.org/whl/cu124"
 explicit = true
 
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.uv.sources]
 torch = [
   { index = "pytorch-cu124", marker = "platform_system == 'Windows'" },
+  { index = "pytorch-cpu", marker = "platform_system == 'Linux'" },
 ]
 torchvision = [
   { index = "pytorch-cu124", marker = "platform_system == 'Windows'" },
+  { index = "pytorch-cpu", marker = "platform_system == 'Linux'" },
 ]
 
 # ล็อกให้ Pytest ค้นหาเฉพาะในโฟลเดอร์ tests เท่านั้น (ไม่ไปยุ่งกับ scripts/)
