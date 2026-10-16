@@ -520,11 +520,11 @@ PR คือจุดรีวิวและบันทึกประวั�
 
 #### สัปดาห์ที่ 13 — Serving + Docker + CI Eval Gate
 **งาน**
-- [ ] Quantize โมเดล (GGUF/AWQ) และเลือก serving (llama.cpp/Ollama หรือ vLLM) พร้อมวัด latency/throughput
-- [ ] FastAPI: endpoint, schema validation, error handling, timeout
-- [ ] Docker/Docker Compose ให้รันทั้งระบบด้วยคำสั่งเดียว
-- [ ] GitHub Actions: รัน unit test + eval ชุดย่อย ถ้าคะแนนตกต่ำกว่าเกณฑ์ให้ build ไม่ผ่าน (eval gate) และ build Docker image
-- [ ] เก็บ API key ใน GitHub Secrets และตรวจว่า workflow ไม่รั่ว secret ใน log
+- [x] Quantize โมเดล (GGUF/AWQ) และเลือก serving (llama.cpp/Ollama หรือ vLLM) พร้อมวัด latency/throughput
+- [x] FastAPI: endpoint, schema validation, error handling, timeout
+- [x] Docker/Docker Compose ให้รันทั้งระบบด้วยคำสั่งเดียว
+- [x] GitHub Actions: รัน unit test + eval ชุดย่อย ถ้าคะแนนตกต่ำกว่าเกณฑ์ให้ build ไม่ผ่าน (eval gate) และ build Docker image
+- [x] เก็บ API key ใน GitHub Secrets และตรวจว่า workflow ไม่รั่ว secret ใน log
 
 **Self-test:** quantization แลกอะไรกับอะไร? ทำไม CI ควรมี eval gate?
 **Exit Criteria:** clone repo ใหม่แล้วรันระบบได้ตาม README
