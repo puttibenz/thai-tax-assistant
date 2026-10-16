@@ -6,6 +6,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import anyio
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -268,8 +269,8 @@ async def handle_query(
     start_time = time.perf_counter()
 
     try:
-        # รัน Agent Loop (Pre-check, Tool Calling, Post-check & Disclaimer)
-        result = agent_loop.run(payload.query)
+        # รัน Agent Loop ใน worker thread เพื่อไม่ให้บล็อก asyncio event loop
+        result = await anyio.to_thread.run_sync(agent_loop.run, payload.query)
     except httpx.TimeoutException:
         raise
     except httpx.ConnectError:

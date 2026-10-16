@@ -44,7 +44,7 @@ services:
     volumes:
       - qdrant_storage:/qdrant/storage
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'cat < /dev/null > /dev/tcp/localhost/6333'"]
+      test: ["CMD-SHELL", "./entrypoint.sh healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 3

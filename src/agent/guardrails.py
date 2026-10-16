@@ -211,8 +211,7 @@ def post_check_answer(
         # ป้องกัน Over-defense: หาก Tool คำนวณภาษีทำงานสำเร็จและมีผลลัพธ์ตัวเลขการคำนวณที่ชัดเจน
         # ให้ถือว่ามี Grounding จาก Deterministic Tool แล้ว สามารถแนบ Disclaimer และส่งมอบคำตอบได้
         if was_tool_called and any(
-            kw in answer
-            for kw in ["ยอดภาษี", "ภาษีที่ต้องชำระ", "คำนวณได้", "เงินได้สุทธิ", "บาท"]
+            kw in answer for kw in ["ยอดภาษี", "ภาษีที่ต้องชำระ", "คำนวณได้", "เงินได้สุทธิ"]
         ):
             final_text = clean_and_append_disclaimer(answer)
             return GuardrailResult(

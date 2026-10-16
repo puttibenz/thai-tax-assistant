@@ -31,7 +31,8 @@ COPY README.md ./
 
 # ทำการ Sync แพ็กเกจของโปรเจกต์
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev
+    uv sync --frozen --no-dev \
+    --extra-index-url https://download.pytorch.org/whl/cpu
 
 # =====================================================================
 # Stage 2: Runner
