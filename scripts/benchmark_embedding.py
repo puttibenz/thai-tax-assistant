@@ -194,10 +194,10 @@ def main():
     print(
         f"| {'Model':<30} | {'Recall@3':<10} | {'Recall@5':<10} | {'MRR':<8} | {'Latency (ms)':<12} | {'VRAM (MB)':<10} |"
     )
-    print(f"|{'-'*32}|{'-'*12}|{'-'*12}|{'-'*10}|{'-'*14}|{'-'*12}|")
+    print(f"|{'-' * 32}|{'-' * 12}|{'-' * 12}|{'-' * 10}|{'-' * 14}|{'-' * 12}|")
     for r in results:
         print(
-            f"| {r['model_name']:<30} | {r['recall_at_3']*100:>8.1f}% | {r['recall_at_5']*100:>8.1f}% | {r['mrr']:>8.3f} | {r['avg_latency_ms']:>12.2f} | {r['peak_vram_mb']:>10.1f} |"
+            f"| {r['model_name']:<30} | {r['recall_at_3'] * 100:>8.1f}% | {r['recall_at_5'] * 100:>8.1f}% | {r['mrr']:>8.3f} | {r['avg_latency_ms']:>12.2f} | {r['peak_vram_mb']:>10.1f} |"
         )
     print("=" * 65)
 

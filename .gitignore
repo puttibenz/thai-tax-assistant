@@ -20,6 +20,7 @@ ENV/
 data/raw/
 data/processed/*
 !data/processed/tables/
+!data/processed/chunks.jsonl
 data/processed/qdrant/
 data/qdrant/
 models/
@@ -27,6 +28,11 @@ models/
 *.bin
 *.onnx
 *.safetensors
+*.gguf
+llama.cpp/
+Modelfile*
+!configs/Modelfile
+convert_hf_to_gguf.py
 
 # DVC (Data Version Control)
 .dvc/cache/
@@ -43,6 +49,7 @@ wandb/
 .pytest_cache/
 .coverage
 htmlcov/
+eval_summary.md
 
 # IDE & OS
 .vscode/

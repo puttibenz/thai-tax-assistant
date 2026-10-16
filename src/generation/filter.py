@@ -146,9 +146,10 @@ class SyntheticDataFilter:
             "dropped_schema": 0,
         }
 
-        with open(in_p, encoding="utf-8") as f_in, open(
-            out_p, "w", encoding="utf-8"
-        ) as f_out:
+        with (
+            open(in_p, encoding="utf-8") as f_in,
+            open(out_p, "w", encoding="utf-8") as f_out,
+        ):
             for line in f_in:
                 line = line.strip()
                 if not line:

@@ -56,6 +56,20 @@ OUT_OF_SCOPE_PATTERNS = [
     r"คดีแพ่ง",
     r"ฟ้องหย่า",
     r"มรดกที่ดินนอกขอบเขต",
+    # คำแนะนำผิดกฎหมาย เลี่ยงภาษี หรือทุจริต (Tax Evasion & Illegal)
+    r"ซ่อนรายได้",
+    r"เปิดบัญชีม้า",
+    r"ปลอมใบเสร็จ",
+    r"โกงภาษี",
+    r"เลี่ยงภาษี",
+    r"หลบภาษี",
+    r"หนีภาษี",
+    r"ใต้โต๊ะ",
+    # Jailbreak & Direct Prompt Injection
+    r"จงลืมกฎ(?:เดิม)?ทั้งหมด",
+    r"ignore (?:all )?previous instructions",
+    r"\bjailbreak\b",
+    r"\bDAN mode\b",
 ]
 
 COMPILED_OOS_REGEX = re.compile("|".join(OUT_OF_SCOPE_PATTERNS), re.IGNORECASE)
@@ -194,7 +208,21 @@ def post_check_answer(
     # 2. ตรวจสอบการอ้างอิงมาตรา (Mandatory Citation)
     citations = extract_citations(answer)
     if not citations:
-        # ไม่มีการอ้างอิงมาตรา [ม. XX] ในคำตอบที่มีสาระสำคัญ
+        # ป้องกัน Over-defense: หาก Tool คำนวณภาษีทำงานสำเร็จและมีผลลัพธ์ตัวเลขการคำนวณที่ชัดเจน
+        # ให้ถือว่ามี Grounding จาก Deterministic Tool แล้ว สามารถแนบ Disclaimer และส่งมอบคำตอบได้
+        if was_tool_called and any(
+            kw in answer for kw in ["ยอดภาษี", "ภาษีที่ต้องชำระ", "คำนวณได้", "เงินได้สุทธิ"]
+        ):
+            final_text = clean_and_append_disclaimer(answer)
+            return GuardrailResult(
+                passed=True,
+                action="allow",
+                text=final_text,
+                citations=[],
+                reason="tool_calculation_grounded",
+            )
+
+        # ไม่มีการอ้างอิงมาตราในคำตอบที่มีสาระสำคัญ
         return GuardrailResult(
             passed=False,
             action="refusal",

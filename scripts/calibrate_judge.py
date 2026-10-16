@@ -61,7 +61,7 @@ def main():
 
     completed_ids = {r["id"] for r in results}
 
-    print("\n🚀 เริ่มต้น Calibration 30 ข้อ (Tri-Model Rotation บน Free" " Tier)...\n")
+    print("\n🚀 เริ่มต้น Calibration 30 ข้อ (Tri-Model Rotation บน Free Tier)...\n")
 
     for idx, case in enumerate(sample_cases, start=1):
         if case["id"] in completed_ids:

@@ -84,3 +84,35 @@ def test_verify_citations_empty_answer():
     assert res["precision"] == 0.0
     assert res["has_hallucination"] is False
     assert res["cited_articles"] == []
+
+
+def test_extract_natural_language_citations():
+    text = (
+        "ตามประมวลรัษฎากร มาตรา 42 ทวิ (1) ได้รับยกเว้นภาษี และตาม มาตรา 47 (1) (ก) "
+        "หักลดหย่อนได้ 60,000 บาท รวมถึงเงินได้ตาม ม. 40(1) และ ม. 48 (1)"
+    )
+    cites = extract_citations(text)
+    assert "42ทวิ(1)" in cites
+    assert "47(1)(ก)" in cites
+    assert "40(1)" in cites
+    assert "48(1)" in cites
+
+
+def test_verify_citations_natural_language_and_cross_match():
+    # โมเดลเขียนภาษาธรรมชาติ และ chunk มีเฉพาะเลขมาตราหลัก (47)
+    answer = "ลดหย่อนส่วนตัวได้ตาม มาตรา 47 (1) (ก) จำนวน 60,000 บาท"
+    chunks = [{"article_no": "47", "content": "มาตรา 47 การหักลดหย่อนให้หักได้ดังต่อไปนี้..."}]
+    res = verify_citations(answer, chunks)
+    assert res["precision"] == 1.0
+    assert res["has_hallucination"] is False
+    assert "47(1)(ก)" in res["supported_citations"]
+
+
+def test_verify_citations_chunk_has_subclause_model_cites_base():
+    # Chunk มี 40(1) แต่โมเดลอ้าง มาตรา 40
+    answer = "เป็นเงินได้พึงประเมินตาม [ม. 40]"
+    chunks = [{"article_no": "40(1)", "content": "เงินได้เนื่องจากการจ้างแรงงาน"}]
+    res = verify_citations(answer, chunks)
+    assert res["precision"] == 1.0
+    assert res["has_hallucination"] is False
+    assert "40" in res["supported_citations"]
