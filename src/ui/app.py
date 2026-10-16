@@ -1,10 +1,13 @@
 """Streamlit Web UI for ThaiTax Assistant with Citation Inspector and Observability Tracing."""
 
+import logging
 import os
 from typing import Any
 
 import httpx
 import streamlit as st
+
+logger = logging.getLogger(__name__)
 
 # =====================================================================
 # Configuration & Constants
@@ -61,8 +64,8 @@ def fetch_article_text(api_url: str, article_no: str) -> dict[str, str]:
             resp = client.get(f"{api_url}/v1/articles/{clean_no}")
             if resp.status_code == 200:
                 return resp.json()
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        logger.debug("Failed to fetch article %s: %s", article_no, e)
     return {
         "article_no": article_no,
         "text": f"ไม่สามารถดึงข้อความมาตรา {article_no} ได้ในขณะนี้ [ยังไม่ยืนยัน ตรวจตัวบทจริงเสมอ]",
@@ -226,109 +229,109 @@ def main():
             st.markdown(prompt_to_send)
 
         # Query Assistant
-        with st.chat_message("assistant"):
-            with st.spinner("ThaiTax Assistant กำลังประมวลผลข้อกฎหมายและคำนวณภาษี..."):
-                try:
-                    result = query_tax_assistant(
-                        api_url, prompt_to_send, tax_year=tax_year
-                    )
-                    answer = result.get("answer", "")
-                    citations = result.get("citations", [])
-                    trace = result.get("trace")
-                    guardrail_action = result.get("guardrail_action", "allow")
+        with (
+            st.chat_message("assistant"),
+            st.spinner("ThaiTax Assistant กำลังประมวลผลข้อกฎหมายและคำนวณภาษี..."),
+        ):
+            try:
+                result = query_tax_assistant(api_url, prompt_to_send, tax_year=tax_year)
+                answer = result.get("answer", "")
+                citations = result.get("citations", [])
+                trace = result.get("trace")
+                guardrail_action = result.get("guardrail_action", "allow")
 
-                    st.markdown(answer)
+                st.markdown(answer)
 
-                    # 1. Inline Citation Inspector
-                    if citations:
-                        with st.expander(
-                            f"📚 ตรวจสอบตัวบทกฎหมายที่อ้างอิง ({len(citations)} มาตรา)"
-                        ):
-                            st.info("คลิกดูเนื้อหามาตรากฎหมายฉบับเต็มที่ระบบนำมาใช้สนับสนุนคำตอบ:")
-                            for cite in citations:
-                                article_data = fetch_article_text(api_url, cite)
-                                st.markdown(
-                                    f"**📌 มาตรา {article_data.get('article_no', cite)}** (`แหล่งที่มา: {article_data.get('source', 'ประมวลรัษฎากร')}`)"
+                # 1. Inline Citation Inspector
+                if citations:
+                    with st.expander(
+                        f"📚 ตรวจสอบตัวบทกฎหมายที่อ้างอิง ({len(citations)} มาตรา)"
+                    ):
+                        st.info("คลิกดูเนื้อหามาตรากฎหมายฉบับเต็มที่ระบบนำมาใช้สนับสนุนคำตอบ:")
+                        for cite in citations:
+                            article_data = fetch_article_text(api_url, cite)
+                            st.markdown(
+                                f"**📌 มาตรา {article_data.get('article_no', cite)}** (`แหล่งที่มา: {article_data.get('source', 'ประมวลรัษฎากร')}`)"
+                            )
+                            st.markdown(f"> {article_data.get('text', 'ไม่มีข้อความ')}")
+                            st.write("---")
+
+                # 2. Inline Tracing Inspector
+                if trace:
+                    with st.expander(
+                        "⚡ รายละเอียดการประมวลผล (Observability & Tracing)"
+                    ):
+                        breakdown = trace.get("latency_breakdown", {})
+                        tokens = trace.get("token_usage", {})
+                        tools = trace.get("tool_traces", [])
+
+                        col1, col2, col3, col4 = st.columns(4)
+                        col1.metric(
+                            "เวลารวม (Total)",
+                            f"{breakdown.get('total_ms', 0):,.1f} ms",
+                        )
+                        col2.metric(
+                            "LLM Latency", f"{breakdown.get('llm_ms', 0):,.1f} ms"
+                        )
+                        col3.metric(
+                            "Tokens รวม", f"{tokens.get('total_tokens', 0):,} tks"
+                        )
+                        col4.metric("การกระทำ Guardrail", guardrail_action)
+
+                        st.write("**สถิติเวลาแยกตามส่วนงาน:**")
+                        subcol1, subcol2, subcol3 = st.columns(3)
+                        subcol1.write(
+                            f"- 🛡️ Pre-check: `{breakdown.get('guardrail_pre_ms', 0):.1f} ms`"
+                        )
+                        subcol2.write(
+                            f"- 🛠️ Tools: `{breakdown.get('tool_ms', 0):.1f} ms`"
+                        )
+                        subcol3.write(
+                            f"- 🔍 Post-check: `{breakdown.get('guardrail_post_ms', 0):.1f} ms`"
+                        )
+
+                        if tools:
+                            st.write("**รายการ Tools ที่ Agent เรียกใช้จริง:**")
+                            for t in tools:
+                                status_emoji = (
+                                    "✅" if t.get("status") == "success" else "❌"
                                 )
-                                st.markdown(
-                                    f"> {article_data.get('text', 'ไม่มีข้อความ')}"
+                                st.write(
+                                    f"{status_emoji} **`{t.get('tool_name')}`** ({t.get('latency_ms', 0):.1f} ms)"
                                 )
-                                st.write("---")
+                                st.json(t.get("arguments", {}), expanded=False)
 
-                    # 2. Inline Tracing Inspector
-                    if trace:
-                        with st.expander(
-                            "⚡ รายละเอียดการประมวลผล (Observability & Tracing)"
-                        ):
-                            breakdown = trace.get("latency_breakdown", {})
-                            tokens = trace.get("token_usage", {})
-                            tools = trace.get("tool_traces", [])
+                # Save to history
+                st.session_state.messages.append(
+                    {
+                        "role": "assistant",
+                        "content": answer,
+                        "citations": citations,
+                        "trace": trace,
+                        "guardrail_action": guardrail_action,
+                    }
+                )
 
-                            col1, col2, col3, col4 = st.columns(4)
-                            col1.metric(
-                                "เวลารวม (Total)",
-                                f"{breakdown.get('total_ms', 0):,.1f} ms",
-                            )
-                            col2.metric(
-                                "LLM Latency", f"{breakdown.get('llm_ms', 0):,.1f} ms"
-                            )
-                            col3.metric(
-                                "Tokens รวม", f"{tokens.get('total_tokens', 0):,} tks"
-                            )
-                            col4.metric("การกระทำ Guardrail", guardrail_action)
-
-                            st.write("**สถิติเวลาแยกตามส่วนงาน:**")
-                            subcol1, subcol2, subcol3 = st.columns(3)
-                            subcol1.write(
-                                f"- 🛡️ Pre-check: `{breakdown.get('guardrail_pre_ms', 0):.1f} ms`"
-                            )
-                            subcol2.write(
-                                f"- 🛠️ Tools: `{breakdown.get('tool_ms', 0):.1f} ms`"
-                            )
-                            subcol3.write(
-                                f"- 🔍 Post-check: `{breakdown.get('guardrail_post_ms', 0):.1f} ms`"
-                            )
-
-                            if tools:
-                                st.write("**รายการ Tools ที่ Agent เรียกใช้จริง:**")
-                                for t in tools:
-                                    status_emoji = (
-                                        "✅" if t.get("status") == "success" else "❌"
-                                    )
-                                    st.write(
-                                        f"{status_emoji} **`{t.get('tool_name')}`** ({t.get('latency_ms', 0):.1f} ms)"
-                                    )
-                                    st.json(t.get("arguments", {}), expanded=False)
-
-                    # Save to history
-                    st.session_state.messages.append(
-                        {
-                            "role": "assistant",
-                            "content": answer,
-                            "citations": citations,
-                            "trace": trace,
-                            "guardrail_action": guardrail_action,
-                        }
-                    )
-
-                except httpx.ConnectError:
-                    error_msg = f"❌ ไม่สามารถเชื่อมต่อกับ Backend ที่ `{api_url}` ได้ กรุณาตรวจสอบว่า FastAPI รันอยู่หรือไม่"
-                    st.error(error_msg)
-                    st.session_state.messages.append(
-                        {"role": "assistant", "content": error_msg}
-                    )
-                except httpx.TimeoutException:
-                    error_msg = "⏱️ การประมวลผลใช้เวลานานเกินกำหนด (Gateway Timeout) กรุณาลองใหม่อีกครั้ง"
-                    st.error(error_msg)
-                    st.session_state.messages.append(
-                        {"role": "assistant", "content": error_msg}
-                    )
-                except Exception as e:  # noqa: BLE001
-                    error_msg = f"❌ เกิดข้อผิดพลาดในการประมวลผล: {e}"
-                    st.error(error_msg)
-                    st.session_state.messages.append(
-                        {"role": "assistant", "content": error_msg}
-                    )
+            except httpx.ConnectError:
+                error_msg = f"❌ ไม่สามารถเชื่อมต่อกับ Backend ที่ `{api_url}` ได้ กรุณาตรวจสอบว่า FastAPI รันอยู่หรือไม่"
+                st.error(error_msg)
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": error_msg}
+                )
+            except httpx.TimeoutException:
+                error_msg = (
+                    "⏱️ การประมวลผลใช้เวลานานเกินกำหนด (Gateway Timeout) กรุณาลองใหม่อีกครั้ง"
+                )
+                st.error(error_msg)
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": error_msg}
+                )
+            except Exception as e:  # noqa: BLE001
+                error_msg = f"❌ เกิดข้อผิดพลาดในการประมวลผล: {e}"
+                st.error(error_msg)
+                st.session_state.messages.append(
+                    {"role": "assistant", "content": error_msg}
+                )
 
 
 if __name__ == "__main__":

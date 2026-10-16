@@ -253,7 +253,6 @@ async def readiness_check(
 )
 async def get_article_by_number(article_no: str) -> dict[str, Any]:
     """ดึงตัวบทมาตราฉบับเต็มเพื่อใช้ใน Citation Inspector."""
-    global _cached_tools
     if _cached_tools is None:
         initialize_agent_loop()
     if _cached_tools is not None:
