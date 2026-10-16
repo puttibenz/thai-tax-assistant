@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -121,19 +122,30 @@ class AgentLoop:
         self.max_iterations = max_iterations
         self.enable_guardrails = enable_guardrails
 
-    def run(self, query: str) -> dict[str, Any]:
-        """ประมวลผลคำถามผู้ใช้ผ่านวงรอบ Agent Loop พร้อม Guardrails.
+    def run(self, query: str, tracer: Any | None = None) -> dict[str, Any]:
+        """ประมวลผลคำถามผู้ใช้ผ่านวงรอบ Agent Loop พร้อม Guardrails และ Tracing.
 
         Args:
             query: คำถามจากผู้ใช้
+            tracer: ExecutionTracer instance สำหรับเก็บสถิติและ Trace (ถ้ามี)
 
         Returns:
-            dict ที่ประกอบด้วย answer, messages, iterations, finish_reason, guardrail
+            dict ที่ประกอบด้วย answer, messages, iterations, finish_reason, guardrail, trace
         """
         # 1. Pre-check Guardrail: ตรวจจับ Out-of-Scope ตั้งแต่ต้นทาง
         if self.enable_guardrails:
-            pre_result = pre_check_query(query)
+            if tracer and hasattr(tracer, "measure"):
+                with tracer.measure("guardrail_pre"):
+                    pre_result = pre_check_query(query)
+            else:
+                pre_result = pre_check_query(query)
+
             if not pre_result.passed:
+                trace_obj = (
+                    tracer.build_trace()
+                    if tracer and hasattr(tracer, "build_trace")
+                    else None
+                )
                 return {
                     "answer": pre_result.text,
                     "messages": [
@@ -145,6 +157,7 @@ class AgentLoop:
                     "finish_reason": "guardrail_refusal",
                     "guardrail": pre_result.to_dict(),
                     "session_chunks": [],
+                    "trace": trace_obj,
                 }
 
         messages: list[dict[str, str]] = [
@@ -155,7 +168,16 @@ class AgentLoop:
 
         for iteration in range(self.max_iterations):
             # 1. ส่ง messages ให้โมเดล Generate ข้อความ
-            assistant_response = self.model_callable(messages)
+            if tracer and hasattr(tracer, "measure"):
+                with tracer.measure("llm"):
+                    assistant_response = self.model_callable(messages)
+            else:
+                assistant_response = self.model_callable(messages)
+
+            if tracer and hasattr(tracer, "estimate_and_record_tokens"):
+                prompt_text = " ".join(m.get("content", "") for m in messages)
+                tracer.estimate_and_record_tokens(prompt_text, assistant_response)
+
             messages.append({"role": "assistant", "content": assistant_response})
 
             # 2. ตรวจสอบว่ามีการเรียกใช้ Tool หรือไม่
@@ -164,16 +186,30 @@ class AgentLoop:
             # กรณีที่ 1: ไม่พบ Tool Call -> โมเดลสรุปคำตอบสุดท้ายแล้ว
             if not tool_call:
                 if self.enable_guardrails:
-                    post_result = post_check_answer(
-                        answer=assistant_response,
-                        session_chunks=session_chunks,
-                        was_tool_called=len(session_chunks) > 0,
-                    )
+                    if tracer and hasattr(tracer, "measure"):
+                        with tracer.measure("guardrail_post"):
+                            post_result = post_check_answer(
+                                answer=assistant_response,
+                                session_chunks=session_chunks,
+                                was_tool_called=len(session_chunks) > 0,
+                            )
+                    else:
+                        post_result = post_check_answer(
+                            answer=assistant_response,
+                            session_chunks=session_chunks,
+                            was_tool_called=len(session_chunks) > 0,
+                        )
                     final_answer = post_result.text
                     guardrail_info = post_result.to_dict()
                 else:
                     final_answer = assistant_response
                     guardrail_info = None
+
+                trace_obj = (
+                    tracer.build_trace()
+                    if tracer and hasattr(tracer, "build_trace")
+                    else None
+                )
 
                 return {
                     "answer": final_answer,
@@ -183,14 +219,19 @@ class AgentLoop:
                     "finish_reason": "stop",
                     "guardrail": guardrail_info,
                     "session_chunks": session_chunks,
+                    "trace": trace_obj,
                 }
 
             # กรณีที่ 2: พบ Tool Call -> จัดการ execute
             tool_name = tool_call.get("name", "")
             tool_args = tool_call.get("arguments", {})
 
+            tool_start = time.perf_counter()
+            tool_status = "success"
+
             if tool_name == "__error__":
                 tool_output = f"Error in tool_call syntax: {tool_args.get('error')}. Please re-format with valid JSON."
+                tool_status = "error"
             elif tool_name in self.tools:
                 try:
                     tool_fn = self.tools[tool_name]
@@ -235,8 +276,19 @@ class AgentLoop:
                         tool_output = str(result)
                 except Exception as e:  # noqa: BLE001
                     tool_output = f"Error executing tool '{tool_name}': {e}"
+                    tool_status = "error"
             else:
                 tool_output = f"Error: Tool '{tool_name}' not found. Available tools: {list(self.tools.keys())}"
+                tool_status = "error"
+
+            tool_elapsed = (time.perf_counter() - tool_start) * 1000.0
+            if tracer:
+                if hasattr(tracer, "latencies") and isinstance(tracer.latencies, dict):
+                    tracer.latencies["tool_ms"] = round(
+                        tracer.latencies.get("tool_ms", 0.0) + tool_elapsed, 2
+                    )
+                if hasattr(tracer, "record_tool"):
+                    tracer.record_tool(tool_name, tool_args, tool_elapsed, tool_status)
 
             # 3. นำผลลัพธ์ใส่กลับเข้าไปในบริบทพร้อม Data Boundary ป้องกัน Indirect Injection
             sanitized_payload = sanitize_tool_payload(tool_output)
@@ -259,20 +311,41 @@ class AgentLoop:
         )
         messages.append({"role": "user", "content": forced_prompt})
 
-        final_response = self.model_callable(messages)
+        if tracer and hasattr(tracer, "measure"):
+            with tracer.measure("llm"):
+                final_response = self.model_callable(messages)
+        else:
+            final_response = self.model_callable(messages)
+
+        if tracer and hasattr(tracer, "estimate_and_record_tokens"):
+            prompt_text = " ".join(m.get("content", "") for m in messages)
+            tracer.estimate_and_record_tokens(prompt_text, final_response)
+
         messages.append({"role": "assistant", "content": final_response})
 
         if self.enable_guardrails:
-            post_result = post_check_answer(
-                answer=final_response,
-                session_chunks=session_chunks,
-                was_tool_called=len(session_chunks) > 0,
-            )
+            if tracer and hasattr(tracer, "measure"):
+                with tracer.measure("guardrail_post"):
+                    post_result = post_check_answer(
+                        answer=final_response,
+                        session_chunks=session_chunks,
+                        was_tool_called=len(session_chunks) > 0,
+                    )
+            else:
+                post_result = post_check_answer(
+                    answer=final_response,
+                    session_chunks=session_chunks,
+                    was_tool_called=len(session_chunks) > 0,
+                )
             final_answer = post_result.text
             guardrail_info = post_result.to_dict()
         else:
             final_answer = final_response
             guardrail_info = None
+
+        trace_obj = (
+            tracer.build_trace() if tracer and hasattr(tracer, "build_trace") else None
+        )
 
         return {
             "answer": final_answer,
@@ -282,4 +355,5 @@ class AgentLoop:
             "finish_reason": "max_iterations",
             "guardrail": guardrail_info,
             "session_chunks": session_chunks,
+            "trace": trace_obj,
         }

@@ -53,7 +53,27 @@ services:
       - thaitax-net
 
   # ===================================================================
-  # 3. Optional Standalone Ollama Container (Profile: full)
+  # 3. Streamlit Interactive Web UI Service
+  # ===================================================================
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: thaitax-ui
+    restart: unless-stopped
+    command: ["python", "-m", "streamlit", "run", "src/ui/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
+    ports:
+      - "8501:8501"
+    environment:
+      - API_URL=http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - thaitax-net
+
+  # ===================================================================
+  # 4. Optional Standalone Ollama Container (Profile: full)
   # สำหรับรันแบบ Standalone บน Linux / CI Server (ไม่จำเป็นบน Desktop)
   # ===================================================================
   ollama:
