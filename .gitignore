@@ -20,6 +20,7 @@ ENV/
 data/raw/
 data/processed/*
 !data/processed/tables/
+!data/processed/chunks.jsonl
 data/processed/qdrant/
 data/qdrant/
 models/
